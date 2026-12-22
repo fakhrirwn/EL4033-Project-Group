@@ -1,0 +1,29 @@
+\section{Problem Formulation}
+A ground vehicle carrying a 3D LiDAR observes a static outdoor scene from two poses
+$T_{WS},T_{WT}\in SE(3)$, producing a source cloud $\mathcal P=\{p_i\in\mathbb R^3\}_{i=1}^{N}$
+and a target cloud $\mathcal Q=\{q_j\in\mathbb R^3\}_{j=1}^{M}$, each in its own sensor frame.
+The task is to estimate the relative transform
+\begin{equation}
+T^\star=T_{WT}^{-1}T_{WS}=\begin{bmatrix}R^\star & t^\star\\ 0 & 1\end{bmatrix}\in SE(3),
+\quad R^{\star\top}R^\star=I,\ \det R^\star=1,
+\end{equation}
+so that a static point with source coordinates $p$ has target coordinates $R^\star p+t^\star$.
+The input is $(\mathcal P,\mathcal Q)$ and the output is $\hat T$; no initial guess other than identity is given.
+
+\textbf{Assumptions:} static scene, no motion distortion within a scan, known sensor model,
+partial overlap, unknown correspondences.
+
+\textbf{Estimation problem.} Let $c(i)$ be the unknown correspondence of $p_i$ and $\mathcal I$ the
+unknown set of inliers in the overlap. A robust formulation is
+\begin{equation}
+\hat T=\arg\min_{T\in SE(3),\,c}\sum_{i=1}^{N}\rho\!\left(\lVert Rp_i+t-q_{c(i)}\rVert\right),
+\end{equation}
+with a robust loss $\rho$. It is non-convex because of the joint discrete choice of $c$ and the
+rotation constraint.
+
+\textbf{Metrics.} With $\hat T=(\hat R,\hat t)$:
+\begin{equation}
+e_R=\arccos\frac{\operatorname{tr}(\hat R^\top R^\star)-1}{2},\qquad e_t=\lVert\hat t-t^\star\rVert .
+\end{equation}
+A trial succeeds if $e_R<5^\circ$ and $e_t<0.5$~m (our chosen thresholds). We report success rate,
+mean, standard deviation and median of $e_R$, $e_t$ and runtime over 100 test pairs.
