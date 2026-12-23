@@ -2,17 +2,11 @@
 \label{sec:experiments}
 
 \subsection{Experimental Setup and Protocol}
-All methods are evaluated on the shared deterministic LiDAR registration arena using identical test pairs and random seeds to guarantee a fair, apples-to-apples comparison. Each experiment is executed across $N_{\text{pairs}} = 30$ independent test pairs from the held-out \texttt{test} split, reporting both mean $\pm$ standard deviation and median/interquartile range (IQR) to account for skewed error distributions under registration failure.
+All methods are evaluated on the shared deterministic LiDAR registration arena using identical test pairs and random seeds to guarantee a fair, apples-to-apples comparison. Each configuration is executed across $N_{\text{pairs}} = 30$ independent pairs from the held-out \texttt{test} split, reporting mean $\pm$ standard deviation alongside median and interquartile range (IQR) to capture skewed error distributions under failed registrations.
 
-We evaluate performance using four standard metrics:
-\begin{enumerate}
-    \item \textbf{Relative Rotation Error (RRE)} in degrees, measuring geodesic error on $SO(3)$.
-    \item \textbf{Relative Translation Error (RTE)} in metres, measuring Euclidean error $\|\hat{\mathbf{t}} - \mathbf{t}_{\text{gt}}\|_2$.
-    \item \textbf{Success Rate (SR)} in percent, defined as the fraction of pairs satisfying $\text{RRE} < \text{RRE}_{\max}$ and $\text{RTE} < \text{RTE}_{\max}$.
-    \item \textbf{Runtime} in milliseconds per registration pair, measured via wall-clock timing excluding model initialization.
-\end{enumerate}
+Four registrators are benchmarked: (i) \textbf{Identity} (no-registration lower bound), (ii) \textbf{Robust-GICP} (classical multi-start reciprocal GICP with Cauchy--Tukey IRLS), (iii) \textbf{Weighted-DCP} (pure deep-learning inference trained on ModelNet40 with $n=512$ subsampling and scale normalization), and (iv) \textbf{Weighted-DCP+ICP} (hybrid coarse-to-fine refinement applying Open3D point-to-point ICP to the network prediction). Performance is measured via Relative Rotation Error (RRE, degrees), Relative Translation Error (RTE, metres), Success Rate (SR, percentage of pairs satisfying $\text{RRE} < \text{RRE}_{\max}$ and $\text{RTE} < \text{RTE}_{\max}$), and wall-clock runtime (ms, excluding model initialization) on a CPU-only Windows workstation running Python 3.12.
 
-All benchmarks are run on [TODO: sebutkan CPU/GPU laptopmu, mis. Intel Core i5 / Windows 10]. To systematically characterize each approach, we design six evaluation suites:
+Six evaluation suites are executed:
 \begin{itemize}
     \item \textbf{Operating Regimes:} \emph{Clean} ($\sigma=0.005$\,m, $0\%$ outliers, $\text{crop}=0.95$, $\max\text{yaw}=15^\circ$), \emph{Default} ($\sigma=0.02$\,m, $5\%$ outliers, $\text{crop}=0.70$, $\max\text{yaw}=45^\circ$), and \emph{Hard} ($\sigma=0.05$\,m, $20\%$ outliers, $\text{crop}=0.55$, $\max\text{yaw}=60^\circ$).
     \item \textbf{Basin of Convergence Sweep:} Maximum initial yaw $\in \{10^\circ, 20^\circ, 30^\circ, 45^\circ, 60^\circ\}$.
@@ -22,12 +16,12 @@ All benchmarks are run on [TODO: sebutkan CPU/GPU laptopmu, mis. Intel Core i5 /
 \end{itemize}
 
 \subsection{Overall Quantitative Comparison}
-Table~\ref{tab:main_benchmark} summarizes the aggregate performance across the three operating regimes. Under the \emph{Clean} regime, [TODO: jelaskan metode mana yang paling presisi, mis. classical ICP/GICP achieves sub-degree RRE of X.XX$^\circ$ and RTE of X.XX\,m]. However, as perturbations intensify toward the \emph{Hard} regime, [TODO: jelaskan penurunan performa klasik vs ketahanan DL dengan angka konkret].
+Table~\ref{tab:main_benchmark} summarizes the aggregate metrics across the three operating regimes. Under the \emph{Clean} regime, both Robust-GICP and Weighted-DCP+ICP reach $20.0\%$ SR, with Weighted-DCP+ICP achieving the lowest median RRE ($2.44^\circ$ vs.\ $6.54^\circ$ for Robust-GICP and $7.05^\circ$ for Identity). Under the \emph{Default} regime ($\text{crop}=0.70$, $\max\text{yaw}=45^\circ$), Robust-GICP maintains $20.0\%$ SR (median RRE $11.63^\circ$), whereas pure Weighted-DCP and Weighted-DCP+ICP drop to $0.0\%$ SR. Interestingly, in the extreme \emph{Hard} regime, Robust-GICP degrades sharply to $3.3\%$ SR and $25.41^\circ$ median RRE, while Weighted-DCP ($15.75^\circ$) and Weighted-DCP+ICP ($12.25^\circ$) retain substantially lower median rotation errors than both Identity ($21.13^\circ$) and Robust-GICP, indicating bounded coarse orientation predictions despite failing the strict translation/rotation success threshold.
 
 \input{tables/main_benchmark}
 
 \subsection{Basin of Convergence and Stress-Testing}
-Fig.~\ref{fig:yaw_sweep} illustrates the sensitivity to initial rotational misalignment. [TODO: jelaskan pada sudut berapa metode klasik mulai drop SR-nya karena local minima, dan bagaimana perilaku metode DL].
+Fig.~\ref{fig:yaw_sweep} illustrates the sensitivity to initial yaw misalignment. Robust-GICP achieves its peak SR of $30.0\%$ (median RRE $4.87^\circ$) at $\max\text{yaw}=10^\circ$, sustains $20.0\%$--$23.3\%$ SR across $20^\circ$--$45^\circ$ thanks to its 11-hypothesis $SO(3)$ multi-start screening covering $[-45^\circ, 45^\circ]$, and drops steeply to $6.7\%$ SR at $60^\circ$ once poses exceed the restart coverage. Pure Weighted-DCP yields $0.0\%$ SR across all yaw levels due to cross-domain fine-alignment error, yet keeps median RRE relatively flat ($8.62^\circ$--$14.69^\circ$) even when Identity error rises from $5.96^\circ$ to $21.13^\circ$.
 
 \begin{figure*}[t]
     \centering
@@ -36,7 +30,12 @@ Fig.~\ref{fig:yaw_sweep} illustrates the sensitivity to initial rotational misal
     \label{fig:yaw_sweep}
 \end{figure*}
 
-Fig.~\ref{fig:stress_sweeps} presents the robustness profiles under sensor range noise, injected outliers, and decreasing partial overlap. [TODO: soroti tren utama dari ketiga panel—mis. efek outlier pada L2 least-squares klasik vs feature-space matching DL, serta titik jatuh saat crop = 0.55].
+Fig.~\ref{fig:stress_sweeps} presents the robustness profiles under range noise, outliers, and partial overlap:
+\begin{itemize}
+    \item \textbf{Range Noise:} Robust-GICP exhibits strong resilience to isotropic Gaussian range noise, maintaining $16.7\%$--$26.7\%$ SR up to $\sigma = 0.10$\,m due to plane-covariance regularization and Cauchy--Tukey weighting.
+    \item \textbf{Outlier Ratio:} Robust-GICP sustains $20.0\%$ SR at $5\%$ outliers via adaptive Statistical Outlier Removal (SOR), but degrades to $10.0\%$ at $15\%$ and $6.7\%$ at $30\%$ outliers as dense clutter corrupts local k-NN covariance estimates.
+    \item \textbf{Partial Overlap:} At full overlap ($\text{crop}=1.0$), hybrid Weighted-DCP+ICP achieves the highest overall performance of the benchmark---\textbf{$43.3\%$ SR and $2.19^\circ$ median RRE}---substantially outperforming Robust-GICP ($26.7\%$ SR, $3.96^\circ$). However, as soon as partial overlap is introduced, Weighted-DCP+ICP collapses to $3.3\%$ SR at $\text{crop}=0.85$ and $0.0\%$ at $\text{crop} \le 0.70$, whereas Robust-GICP degrades gracefully ($26.7\% \rightarrow 20.0\% \rightarrow 13.3\%$ SR at $\text{crop}=0.55$).
+\end{itemize}
 
 \begin{figure*}[t]
     \centering
@@ -46,7 +45,7 @@ Fig.~\ref{fig:stress_sweeps} presents the robustness profiles under sensor range
 \end{figure*}
 
 \subsection{Computational Scalability}
-Fig.~\ref{fig:scalability} compares inference runtime as the point cloud size $N$ scales from $512$ to $4096$. [TODO: bandingkan tren waktu komputasi klasik $O(N\log N)$ per iterasi vs DL yang cenderung lebih stabil/konstan atau lebih cepat/lambat di CPU].
+Fig.~\ref{fig:scalability} compares wall-clock runtime as $N$ scales from $512$ to $4096$ points. Consistent with its $O(N \log N)$ KD-Tree correspondence and batched covariance computations, Robust-GICP runtime increases nearly linearly with a $4.68\times$ factor, from $204.5$\,ms ($N=512$) to $308.0$\,ms ($N=1024$), $526.3$\,ms ($N=2048$), and $957.4$\,ms ($N=4096$). In contrast, pure Weighted-DCP exhibits nearly constant runtime ($366.9$--$381.0$\,ms across all $N$) because its inference pipeline subsamples incoming scans to a fixed $n=512$ points before DGCNN and Transformer attention layers. Weighted-DCP+ICP adds a modest refinement overhead ($381.5$--$552.7$\,ms) and becomes more than $2\times$ faster than Robust-GICP at $N=4096$.
 
 \begin{figure}[t]
     \centering
