@@ -26,18 +26,38 @@ def _load_registrators_from_module(mod):
             found.append(obj())
     return found
 
+class WeightedDCPWrapper(Registrator):
+    """Wrapper agar predictor.py (Anggota 3) kompatibel dengan arena.interface.Registrator."""
+    name = "weighted_dcp"
 
+    def __init__(self, refine: bool = False):
+        dl_dir = ROOT / "methods" / "deep_learning"
+        if str(dl_dir) not in sys.path:
+            sys.path.insert(0, str(dl_dir))
+        from predictor import Registrator as DLRegistrator
+
+        weights_path = dl_dir / "trained_model.pth"
+        self.reg = DLRegistrator(str(weights_path))
+        self.refine = refine
+        if refine:
+            self.name = "weighted_dcp_icp"
+
+    def register(self, source: np.ndarray, target: np.ndarray) -> np.ndarray:
+        R, t = self.reg.predict(source, target, refine=self.refine, normalize=True)
+        T = np.eye(4, dtype=np.float64)
+        T[:3, :3] = R
+        T[:3, 3] = t
+        return T
+    
 def get_methods():
-    """Daftar metode yang akan diadu. Tambahkan metode Anggota 2 & 3 di sini nanti."""
+    """Daftar metode yang akan diadu."""
+    from methods.classical.robust_gicp import RobustGICPRegistrator
+
     method_list = []
     method_list.extend(_load_registrators_from_module(identity_mod))
-
-    # --- NANTI UNCOMMENT & SESUAIKAN SETELAH ANGGOTA 2 & 3 PUSH ---
-    # from methods.classical.icp import ICPRegistrator
-    # from methods.classical.gicp import GICPRegistrator
-    # from methods.deep_learning.pointnetlk import PointNetLKRegistrator
-    # method_list.extend([ICPRegistrator(), GICPRegistrator(), PointNetLKRegistrator()])
-
+    method_list.append(RobustGICPRegistrator())
+    method_list.append(WeightedDCPWrapper(refine=False))
+    method_list.append(WeightedDCPWrapper(refine=True))
     return method_list
 
 

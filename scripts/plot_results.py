@@ -10,6 +10,26 @@ CSV_PATH = ROOT / "results" / "benchmark_summary.csv"
 FIG_DIR = ROOT / "report" / "figures"
 TAB_DIR = ROOT / "report" / "tables"
 
+DISPLAY_NAMES = {
+    "identity": "Identity",
+    "robust_gicp": "Robust-GICP",
+    "weighted_dcp": "Weighted-DCP",
+    "weighted_dcp_icp": "Weighted-DCP+ICP",
+}
+
+METHOD_ORDER = {
+    "identity": 0,
+    "robust_gicp": 1,
+    "weighted_dcp": 2,
+    "weighted_dcp_icp": 3,
+}
+
+REGIME_ORDER = {
+    "Clean": 0,
+    "Default": 1,
+    "Hard": 2,
+}
+
 # Styling agar rapi di format IEEE 2-kolom
 plt.rcParams.update({
     "font.size": 9,
@@ -35,7 +55,7 @@ def group_by_method(rows, group_name):
     for r in rows:
         if r["group"] == group_name:
             data[r["method"]].append(r)
-    return data
+    return dict(sorted(data.items(), key=lambda kv: METHOD_ORDER.get(kv[0], 99)))
 
 
 def save_fig(fig, name):
@@ -55,9 +75,10 @@ def plot_yaw_sweep(rows):
         sr = [float(r["success_mean"]) * 100 for r in m_rows]
         rre = [float(r["rre_deg_median"]) for r in m_rows]
         rre_iqr = [float(r["rre_deg_iqr"]) / 2 for r in m_rows]
+        label = DISPLAY_NAMES.get(m, m)
 
-        axes[0].plot(x, sr, marker="o", label=m)
-        axes[1].errorbar(x, rre, yerr=rre_iqr, marker="s", capsize=3, label=m)
+        axes[0].plot(x, sr, marker="o", label=label)
+        axes[1].errorbar(x, rre, yerr=rre_iqr, marker="s", capsize=3, label=label)
 
     axes[0].set_xlabel("Max Initial Yaw [deg]")
     axes[0].set_ylabel("Success Rate [%]")
@@ -65,10 +86,10 @@ def plot_yaw_sweep(rows):
     axes[0].set_title("(a) Basin of Convergence")
 
     axes[1].set_xlabel("Max Initial Yaw [deg]")
-    axes[1].set_ylabel("Median RRE [deg] (±IQR/2)")
+    axes[1].set_ylabel("Median RRE [deg] ($\\pm$IQR/2)")
     axes[1].set_title("(b) Rotation Error vs. Initial Yaw")
 
-    axes[0].legend()
+    axes[0].legend(loc="best")
     fig.tight_layout()
     save_fig(fig, "fig_yaw_sweep")
 
@@ -87,13 +108,14 @@ def plot_stress_sweeps(rows):
             m_rows.sort(key=lambda r: float(r["param_val"]))
             x = [float(r["param_val"]) for r in m_rows]
             sr = [float(r["success_mean"]) * 100 for r in m_rows]
-            ax.plot(x, sr, marker="o", label=m)
+            label = DISPLAY_NAMES.get(m, m)
+            ax.plot(x, sr, marker="o", label=label)
         ax.set_xlabel(xlabel)
         ax.set_title(title)
         ax.set_ylim(-5, 105)
 
     axes[0].set_ylabel("Success Rate [%]")
-    axes[0].legend()
+    axes[0].legend(loc="best")
     fig.tight_layout()
     save_fig(fig, "fig_stress_sweeps")
 
@@ -107,12 +129,13 @@ def plot_scalability(rows):
         x = [int(float(r["param_val"])) for r in m_rows]
         t_ms = [float(r["time_s_mean"]) * 1000 for r in m_rows]
         t_std = [float(r["time_s_std"]) * 1000 for r in m_rows]
-        ax.errorbar(x, t_ms, yerr=t_std, marker="o", capsize=3, label=m)
+        label = DISPLAY_NAMES.get(m, m)
+        ax.errorbar(x, t_ms, yerr=t_std, marker="o", capsize=3, label=label)
 
     ax.set_xlabel("Number of Points $N$")
     ax.set_ylabel("Runtime [ms] (mean $\\pm$ std)")
     ax.set_title("Computational Scalability")
-    ax.legend()
+    ax.legend(loc="best")
     fig.tight_layout()
     save_fig(fig, "fig_scalability")
 
@@ -120,6 +143,12 @@ def plot_scalability(rows):
 def generate_latex_table(rows):
     TAB_DIR.mkdir(parents=True, exist_ok=True)
     main_rows = [r for r in rows if r["group"] == "main"]
+    main_rows.sort(
+        key=lambda r: (
+            REGIME_ORDER.get(r["param_val"], 99),
+            METHOD_ORDER.get(r["method"], 99),
+        )
+    )
 
     lines = [
         r"\begin{table}[t]",
@@ -133,12 +162,20 @@ def generate_latex_table(rows):
         r"\midrule",
     ]
 
+    prev_regime = None
     for r in main_rows:
+        regime = r["param_val"]
+        if prev_regime is not None and regime != prev_regime:
+            lines.append(r"\midrule")
+        regime_col = regime if regime != prev_regime else ""
+        prev_regime = regime
+
+        m_label = DISPLAY_NAMES.get(r["method"], r["method"].replace("_", r"\_"))
         rre = f"{float(r['rre_deg_mean']):.2f} $\\pm$ {float(r['rre_deg_std']):.2f}"
         rte = f"{float(r['rte_m_mean']):.2f} $\\pm$ {float(r['rte_m_std']):.2f}"
         sr = f"{float(r['success_mean'])*100:.1f}"
         tm = f"{float(r['time_s_mean'])*1000:.1f}"
-        lines.append(f"{r['param_val']} & {r['method']} & {rre} & {rte} & {sr} & {tm} \\\\")
+        lines.append(f"{regime_col} & {m_label} & {rre} & {rte} & {sr} & {tm} \\\\")
 
     lines.extend([
         r"\bottomrule",

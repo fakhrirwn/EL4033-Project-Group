@@ -1,0 +1,27 @@
+\begin{table}[t]
+\centering
+\caption{Quantitative Benchmark across Operating Regimes (Mean $\pm$ Std).}
+\label{tab:main_benchmark}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Regime & Method & RRE [$^\circ$] $\downarrow$ & RTE [m] $\downarrow$ & SR [\%] $\uparrow$ & Time [ms] $\downarrow$ \\
+\midrule
+Clean & Identity & 7.61 $\pm$ 2.87 & 1.89 $\pm$ 0.80 & 0.0 & 0.0 \\
+ & Robust-GICP & 9.03 $\pm$ 10.86 & 1.45 $\pm$ 1.03 & 20.0 & 552.4 \\
+ & Weighted-DCP & 7.55 $\pm$ 5.87 & 2.23 $\pm$ 0.87 & 0.0 & 374.1 \\
+ & Weighted-DCP+ICP & 5.80 $\pm$ 8.67 & 1.30 $\pm$ 1.19 & 20.0 & 453.1 \\
+\midrule
+Default & Identity & 18.90 $\pm$ 10.45 & 1.89 $\pm$ 0.80 & 0.0 & 0.0 \\
+ & Robust-GICP & 20.21 $\pm$ 22.88 & 1.76 $\pm$ 1.18 & 20.0 & 524.8 \\
+ & Weighted-DCP & 16.00 $\pm$ 12.51 & 5.77 $\pm$ 1.30 & 0.0 & 370.1 \\
+ & Weighted-DCP+ICP & 19.84 $\pm$ 16.54 & 6.91 $\pm$ 1.83 & 0.0 & 402.9 \\
+\midrule
+Hard & Identity & 24.74 $\pm$ 14.28 & 1.89 $\pm$ 0.80 & 0.0 & 0.0 \\
+ & Robust-GICP & 30.91 $\pm$ 25.02 & 3.73 $\pm$ 2.13 & 3.3 & 505.2 \\
+ & Weighted-DCP & 17.68 $\pm$ 12.18 & 7.16 $\pm$ 1.14 & 0.0 & 374.0 \\
+ & Weighted-DCP+ICP & 15.97 $\pm$ 14.19 & 8.99 $\pm$ 1.71 & 0.0 & 380.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
