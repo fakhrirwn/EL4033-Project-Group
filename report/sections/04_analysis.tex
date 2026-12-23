@@ -1,5 +1,5 @@
-\section{Analysis Classical}
-\label{sec:analysis_classical}
+\section{Analysis}
+\subsection{Classical}
 
 We evaluate \texttt{Robust-GICP} on the same 300 ModelNet40 pairs per scenario used for the deep-learning models ($n=512$, success defined as $e_R < 5^\circ$ and $e_t < 0.1$) and examine its mathematical properties alongside the observed error profiles (Fig.~\ref{fig:classical_mechanics}).
 
@@ -10,26 +10,73 @@ We evaluate \texttt{Robust-GICP} on the same 300 ModelNet40 pairs per scenario u
     \label{fig:classical_mechanics}
 \end{figure*}
 
-\subsection{Convergence and Local Basin}
+\subsubsection{Convergence and Local Basin}
 
 Updating poses with $\exp:\mathfrak{se}(3)\to SE(3)$ keeps $R^\top R = I_3$ and $\det R = +1$ at every iteration without re-orthogonalization error. Once correspondences stabilize, the normal matrix $H = \sum w_i J_i^\top M_i J_i$ in~(\ref{eq:rgicp_lm}) approximates the Gauss--Newton Hessian of~(\ref{eq:rgicp_obj}), giving superlinear local convergence near the optimum (Fig.~\ref{fig:classical_mechanics}(b)). On Clean pairs, \texttt{Robust-GICP} reaches a median rotation error of $0.03^\circ$ and a median translation error of 0.0002 (91.0\% success), compared with $1.45^\circ$ and 0.0100 for DCP-W (84.7\%) and $0.93^\circ$ and 0.0071 for ICP (83.3\%).
 
 Because nearest-neighbor assignments $c(i)$ switch across Voronoi boundaries, the joint registration cost is piecewise quadratic and non-convex. A single-start local solver therefore has a finite capture radius of roughly $30^\circ\text{--}40^\circ$, whereas uniform $[-45^\circ, 45^\circ]^3$ Euler rotations produce 3D geodesic angles up to $78^\circ$. Screening 11 $SO(3)$ seeds in Stage~1 keeps the nearest seed within this local basin for most pairs, which raises Clean success from about 40\% (single-start) to 91.0\%.
 
-\subsection{Full Overlap, Noise, and Outliers}
+\subsubsection{Full Overlap, Noise, and Outliers}
 
 For an M-estimator $\sum_i \rho(r_i)$, sensitivity to gross errors is governed by the influence function $\psi(r) = \rho'(r)$. Standard $L_2$-ICP has unbounded linear influence $\psi_{L_2}(r) = r$ and a 0\% asymptotic breakdown point, so ICP drops from 83.3\% on Clean to 69.7\% at 20\% outliers. By combining $k$-NN outlier removal with redescending Cauchy weights ($\psi(r)\to 0$ as $|r|\to\infty$) and finite-rejection Tukey weights ($\psi(r)=0$ for $|r|\ge c$, Fig.~\ref{fig:classical_mechanics}(a)), \texttt{Robust-GICP} reaches 90.7\% success at Noise 0.01, 88.3\% at Outliers 5\%, and 92.7\% at Outliers 20\% (median $0.08^\circ$, translation 0.0006; Fig.~\ref{fig:classical_mechanics}(c)). At 20\% outliers this exceeds both DCP-W (77.0\%) and DCP-W + ICP (90.7\%).
 
 High isotropic noise exposes a different limit. At Noise 0.03, \texttt{Robust-GICP} drops to 71.0\% success (median $3.16^\circ$), below ICP (83.3\%) and DCP-W (81.7\%). Because the noise level $\sigma=0.03$ is close to the intrinsic point spacing $d_0 \approx 0.08$, local 16-NN PCA normals become noisy and degrade the plane-to-plane weights $M_i$.
 
-\subsection{Partial Overlap and Observability}
+\subsubsection{Partial Overlap and Observability}
 
 Under additive noise $\sigma$, the point-to-plane Fisher Information Matrix $\mathcal{I}(\xi) = \sigma^{-2}\sum_{i\in\mathcal{I}} J_{\text{pl},i}^\top J_{\text{pl},i}$ sets the Cram\'er--Rao Lower Bound $\mathrm{Cov}(\hat{\xi}) \succeq \mathcal{I}(\xi)^{-1}$. Because $C_i = U_i\operatorname{diag}(\epsilon, 1, 1)U_i^\top$ with $\epsilon=10^{-3}$ penalizes normal motion $10^3\times$ more strongly than tangential motion, cropping opposite sides of a shape leaves tangential translation weakly constrained.
 
 This behavior appears directly in the partial-overlap tests. On Overlap 75\% and Combined, \texttt{Robust-GICP} achieves lower median rotation error ($1.43^\circ$ and $2.81^\circ$) than DCP-W ($2.95^\circ$ and $3.48^\circ$), yet tangential drift (Fig.~\ref{fig:classical_mechanics}(d)) raises its median translation error to 0.165 and 0.133 (above the 0.1 threshold). As a result, its success rate falls to 31.0\% at 75\% overlap, 7.0\% at 50\%, 0.0\% at 25\%, and 32.0\% on Combined, well below DCP-W (73.7\%, 67.0\%, 51.3\%, and 67.3\%). On the meter-scale LiDAR Arena (Table~\ref{tab:main_benchmark}), where no ModelNet40 training prior applies, \texttt{Robust-GICP} transfers zero-shot and retains 20.0\% success in the Default regime while DCP-W drops to 0.0\%.
 
-\subsection{Cost and Limitations}
+\subsubsection{Cost and Limitations}
 
 For $N$ points, outlier filtering and 16-NN PCA scale as $O(N k\log N)$, Stage~1 screening over $S=18$ subsampled candidates takes $O(S K_c N_{\text{sub}}\log N)$, and Stage~2 GICP takes $O(K N\log N)$ for KD-Tree search plus $O(K N)$ for batched $3\times 3$ inversions. On ModelNet40 ($N=512$), \texttt{Robust-GICP} takes 103 to 108~ms per pair on a CPU without a GPU or training phase, whereas DCP-W takes 11 to 12~ms on a GPU; the two runtimes are therefore not directly comparable across hardware.
 
 Three limitations remain. First, on Clean pairs the median rotation error is $0.03^\circ$ while the mean is $3.50^\circ$, showing that a small fraction of symmetric or extreme-angle pairs still land in wrong local minima. Second, local PCA covariance estimation loses reliability when noise approaches neighbor spacing. Third, without learned overlap weights, tangential slip limits translation accuracy once overlap drops below 75\%.
+
+\subsection{Deep Learning}
+
+\subsubsection{Setup}
+
+All methods ran on the same 300 pairs per scenario. A registration counts as successful when the rotation error is below $5^\circ$ and the translation error is below 0.1. The baseline is point-to-point Iterative Closest Point (ICP)~\cite{besl1992icp}, started from the identity pose. Table~\ref{tab:success} lists the success rates.
+
+\subsubsection{Full Overlap}
+
+On clean and noisy data, ICP and our model (DCP-W) perform about equally. Outliers hurt ICP more. With 20\% outliers it succeeds on 69.7\% of the pairs, while our model reaches 77.0\%. Running ICP after the model gives the best result in all five full-overlap scenarios, from 89.0\% to 92.3\%. ICP depends on a good starting pose, and here the network provides it.
+
+\begin{table}[t]
+    \centering
+    \caption{Registration Success Rate (\%)}
+    \label{tab:success}
+    \footnotesize
+    \setlength{\tabcolsep}{5pt}
+    \begin{tabular}{lcccc}
+        \toprule
+        Scenario & ICP & DCP-U & DCP-W & DCP-W + ICP \\
+        \midrule
+        Clean & 83.3 & 85.3 & 84.7 & \textbf{92.0} \\
+        Noise 0.01 & 85.3 & 84.3 & 84.3 & \textbf{91.7} \\
+        Noise 0.03 & 83.3 & 82.0 & 81.7 & \textbf{89.0} \\
+        Outliers 5\% & 76.0 & 76.0 & 82.7 & \textbf{92.3} \\
+        Outliers 20\% & 69.7 & 70.7 & 77.0 & \textbf{90.7} \\
+        Overlap 75\% & 30.3 & 43.0 & \textbf{73.7} & 59.3 \\
+        Overlap 50\% & 1.3 & 5.0 & \textbf{67.0} & 11.3 \\
+        Overlap 25\% & 0.0 & 0.3 & \textbf{51.3} & 1.3 \\
+        Combined$^{*}$ & 27.0 & 47.0 & \textbf{67.3} & 58.7 \\
+        \bottomrule
+        \multicolumn{5}{l}{\rule{0pt}{2.4ex}DCP-W: our model. DCP-U: same network, all weights set to 1.} \\
+        \multicolumn{5}{l}{$^{*}$75\% overlap, 0.01 noise, and 5\% outliers.}
+    \end{tabular}
+\end{table}
+
+\subsubsection{Partial Overlap}
+
+ICP drops to 30.3\% at 75\% overlap, 1.3\% at 50\%, and 0\% at 25\%. Our model still reaches 73.7\%, 67.0\%, and 51.3\%, with a median rotation error of $3.38^\circ$ at 50\% overlap and $4.52^\circ$ at 25\%. Most of the gain comes from the weights. With uniform weights (DCP-U), the same network succeeds on only 5.0\% of the pairs at 50\% overlap. On clean data the two versions differ by less than one percentage point, because nearly every point has a match.
+
+ICP refinement lowers the success rate when the overlap is partial. At 75\% overlap it reduces the median rotation error from $2.95^\circ$ to $2.22^\circ$, but the median translation error rises from 0.020 to 0.036 and the success rate falls to 59.3\%. ICP probably pairs points outside the shared region with their nearest neighbors, which pulls the clouds on top of each other.
+
+\subsubsection{Cost and Limitations}
+
+Our model takes 11 to 12~ms per pair on a GPU and ICP takes 11 to 26~ms on a CPU, so the two times are not directly comparable. On clean data the median rotation error of our model is $1.45^\circ$ but the mean is $4.10^\circ$, which means a small share of pairs still have large errors. Symmetric objects may be one reason.
+
+All the data comes from CAD models, so we do not yet know how the model performs on real LiDAR scans. We also tested only one ICP configuration, and a better tuned or stronger classical method might narrow the gap. DCP-U reuses the network trained with weights, so it does not show how a separately trained DCP would perform.
