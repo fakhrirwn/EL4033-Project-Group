@@ -1,8 +1,51 @@
-\documentclass[journal]{IEEEtran}
+\documentclass[conference]{IEEEtran}
+
 \usepackage{amsmath,amssymb,graphicx,booktabs}
+\usepackage{cite}
+
 \begin{document}
+
 \title{3D LiDAR Point Cloud Registration under Noise and Partial Overlap}
-\author{Group <number>}
+
+\author{
+\IEEEauthorblockN{William Enrico Sembirin}
+\IEEEauthorblockA{
+\textit{School of Electrical Engineering and Informatics} \\
+\textit{Institut Teknologi Bandung} \\
+Bandung, Indonesia \\
+email address}
+\and
+\IEEEauthorblockN{2nd Author Name}
+\IEEEauthorblockA{
+\textit{School of Electrical Engineering and Informatics} \\
+\textit{Institut Teknologi Bandung} \\
+Bandung, Indonesia \\
+email address}
+\and
+\IEEEauthorblockN{3rd Author Name}
+\IEEEauthorblockA{
+\textit{School of Electrical Engineering and Informatics} \\
+\textit{Institut Teknologi Bandung} \\
+Bandung, Indonesia \\
+email address}
+}
+
 \maketitle
-\input{sections/Introduction}
+
+\input{sections/abstract}
+\input{sections/01_Introduction}
+\input{sections/02_problemandmodel}
+\input{sections/03a_methods_classical}
+\input{sections/03b_methods_deeplearning}
+\input{sections/04a_analysis_classical}
+\input{sections/04b_analysis_deeplearning}
+\input{sections/05_experimentsandresults}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+\input{sections/08_contributiontable}
+\input{sections/09_references}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
 \end{document}
