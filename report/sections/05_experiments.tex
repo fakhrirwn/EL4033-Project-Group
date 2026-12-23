@@ -1,0 +1,56 @@
+\section{Experiments and Results}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Protocol}
+All methods are evaluated on the shared deterministic LiDAR registration arena using identical test pairs and random seeds to guarantee a fair, apples-to-apples comparison. Each experiment is executed across $N_{\text{pairs}} = 30$ independent test pairs from the held-out \texttt{test} split, reporting both mean $\pm$ standard deviation and median/interquartile range (IQR) to account for skewed error distributions under registration failure.
+
+We evaluate performance using four standard metrics:
+\begin{enumerate}
+    \item \textbf{Relative Rotation Error (RRE)} in degrees, measuring geodesic error on $SO(3)$.
+    \item \textbf{Relative Translation Error (RTE)} in metres, measuring Euclidean error $\|\hat{\mathbf{t}} - \mathbf{t}_{\text{gt}}\|_2$.
+    \item \textbf{Success Rate (SR)} in percent, defined as the fraction of pairs satisfying $\text{RRE} < \text{RRE}_{\max}$ and $\text{RTE} < \text{RTE}_{\max}$.
+    \item \textbf{Runtime} in milliseconds per registration pair, measured via wall-clock timing excluding model initialization.
+\end{enumerate}
+
+All benchmarks are run on [TODO: sebutkan CPU/GPU laptopmu, mis. Intel Core i5 / Windows 10]. To systematically characterize each approach, we design six evaluation suites:
+\begin{itemize}
+    \item \textbf{Operating Regimes:} \emph{Clean} ($\sigma=0.005$\,m, $0\%$ outliers, $\text{crop}=0.95$, $\max\text{yaw}=15^\circ$), \emph{Default} ($\sigma=0.02$\,m, $5\%$ outliers, $\text{crop}=0.70$, $\max\text{yaw}=45^\circ$), and \emph{Hard} ($\sigma=0.05$\,m, $20\%$ outliers, $\text{crop}=0.55$, $\max\text{yaw}=60^\circ$).
+    \item \textbf{Basin of Convergence Sweep:} Maximum initial yaw $\in \{10^\circ, 20^\circ, 30^\circ, 45^\circ, 60^\circ\}$.
+    \item \textbf{Noise \& Outlier Stress:} Range noise $\sigma \in \{0, 0.02, 0.05, 0.10\}$\,m and outlier ratio $\in \{0\%, 5\%, 15\%, 30\%\}$.
+    \item \textbf{Partial Overlap Stress:} Crop level $\in \{1.0, 0.85, 0.70, 0.55\}$.
+    \item \textbf{Scalability:} Point count $N \in \{512, 1024, 2048, 4096\}$.
+\end{itemize}
+
+\subsection{Overall Quantitative Comparison}
+Table~\ref{tab:main_benchmark} summarizes the aggregate performance across the three operating regimes. Under the \emph{Clean} regime, [TODO: jelaskan metode mana yang paling presisi, mis. classical ICP/GICP achieves sub-degree RRE of X.XX$^\circ$ and RTE of X.XX\,m]. However, as perturbations intensify toward the \emph{Hard} regime, [TODO: jelaskan penurunan performa klasik vs ketahanan DL dengan angka konkret].
+
+\input{tables/main_benchmark}
+
+\subsection{Basin of Convergence and Stress-Testing}
+Fig.~\ref{fig:yaw_sweep} illustrates the sensitivity to initial rotational misalignment. [TODO: jelaskan pada sudut berapa metode klasik mulai drop SR-nya karena local minima, dan bagaimana perilaku metode DL].
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_yaw_sweep.png}
+    \caption{Basin of convergence analysis across increasing maximum initial yaw angles: (a) registration success rate and (b) median RRE with $\pm\text{IQR}/2$ spread.}
+    \label{fig:yaw_sweep}
+\end{figure*}
+
+Fig.~\ref{fig:stress_sweeps} presents the robustness profiles under sensor range noise, injected outliers, and decreasing partial overlap. [TODO: soroti tren utama dari ketiga panel—mis. efek outlier pada L2 least-squares klasik vs feature-space matching DL, serta titik jatuh saat crop = 0.55].
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_stress_sweeps.png}
+    \caption{Stress-testing success rates under (a) Gaussian range noise $\sigma$, (b) outlier ratio, and (c) partial overlap crop level.}
+    \label{fig:stress_sweeps}
+\end{figure*}
+
+\subsection{Computational Scalability}
+Fig.~\ref{fig:scalability} compares inference runtime as the point cloud size $N$ scales from $512$ to $4096$. [TODO: bandingkan tren waktu komputasi klasik $O(N\log N)$ per iterasi vs DL yang cenderung lebih stabil/konstan atau lebih cepat/lambat di CPU].
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig_scalability.png}
+    \caption{Mean runtime ($\pm$ std) as a function of point cloud size $N$.}
+    \label{fig:scalability}
+\end{figure}

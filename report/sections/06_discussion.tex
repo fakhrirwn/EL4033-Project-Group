@@ -1,0 +1,15 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Classical vs. Deep Learning: When Each Excels}
+Our empirical results reveal a clear complementary trade-off between geometric optimization and learned registration:
+\begin{itemize}
+    \item \textbf{When the Classical Approach is Preferable:} Under small initial misalignment (within the local basin of convergence), high overlap, and low outlier ratios, classical methods deliver superior fine-grained accuracy ([TODO: sebutkan RRE/RTE]) without requiring training data. Because optimization directly minimizes geometric point-to-point or point-to-plane residuals on $SE(3)$, it generalizes zero-shot to unseen environments.
+    \item \textbf{When the Deep-Learning Approach is Preferable:} Under large initial yaw rotations ($\ge 30^\circ$--$45^\circ$), heavy noise, or severe partial overlap, classical ICP frequently converges to erroneous local minima due to non-convexity and false nearest-neighbor correspondences. In these regimes, the learned representation provides a wider basin of convergence and higher success rate ([TODO: sebutkan selisih SR \%]), while maintaining predictable runtime.
+\end{itemize}
+
+\subsection{Failure Modes and Mathematical Interpretation}
+The observed degradation of classical registration under high outlier ratios and low crop levels directly reflects the sensitivity of unweighted $L_2$ correspondence objectives to non-overlapping points. Even with robust kernels or distance thresholds, large initial rotations prevent the KD-Tree from establishing valid initial correspondences. Conversely, the deep-learning model's primary failure modes stem from [TODO: mis. limited fine-alignment precision / sensitivity to domain shift when point density or scene geometry deviates from the training distribution].
+
+\subsection{Limitations and Future Work}
+This study evaluates registration on synthetic LiDAR scenes with controlled noise, outlier, and crop models. While this enables strict isolation of each perturbation axis, real-world outdoor scans (e.g., KITTI) introduce dynamic objects, structured occlusions, and motion distortion. A promising direction for future work is a \emph{hybrid coarse-to-fine pipeline}: using the deep-learning model to produce a robust coarse pose estimate inside the basin of convergence, followed by a few iterations of classical GICP to achieve millimeter-level refinement.
