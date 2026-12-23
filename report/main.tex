@@ -1,65 +1,38 @@
-\documentclass[conference]{IEEEtran}
+\documentclass[journal]{IEEEtran}
 
 \usepackage{amsmath,amssymb,graphicx,booktabs}
 \usepackage{cite}
+\usepackage{xcolor}
+\usepackage{url}
+
+% Teks merah = data yang masih harus diisi. Hapus semuanya sebelum submit.
+\newcommand{\needdata}[1]{\textcolor{red}{[#1]}}
 
 \begin{document}
+\bstctlcite{BSTcontrol}
 
-\title{3D LiDAR Point Cloud Registration under Noise and Partial Overlap}
+\title{Classical and Learned 3D Point Cloud Registration under Noise and Partial Overlap}
 
-\author{
-\IEEEauthorblockN{William Enrico Sembiring}
-\IEEEauthorblockA{
-\textit{School of Electrical Engineering and Informatics} \\
-\textit{Institut Teknologi Bandung} \\
-Bandung, Indonesia \\
-13223042}
-\and
-\IEEEauthorblockN{Joenathan Luther Sihotang}
-\IEEEauthorblockA{
-\textit{School of Electrical Engineering and Informatics} \\
-\textit{Institut Teknologi Bandung} \\
-Bandung, Indonesia \\
-13223022}
-\and
-\IEEEauthorblockN{Fakhri Rasyid Irawan}
-\IEEEauthorblockA{
-\textit{School of Electrical Engineering and Informatics} \\
-\textit{Institut Teknologi Bandung} \\
-Bandung, Indonesia \\
-13223044}
-\and
-\IEEEauthorblockN{Imam Ahmad Abdullah}
-\IEEEauthorblockA{
-\textit{School of Electrical Engineering and Informatics} \\
-\textit{Institut Teknologi Bandung} \\
-Bandung, Indonesia \\
-13223050}
-\and
-\IEEEauthorblockN{Sendi Nurul Akmal}
-\IEEEauthorblockA{
-\textit{School of Electrical Engineering and Informatics} \\
-\textit{Institut Teknologi Bandung} \\
-Bandung, Indonesia \\
-13223086}
-}
+\author{\needdata{Group number}: William~Enrico~Sembiring, Fakhri~Rasyid~Irawan, Joenathan~Luther~Sihotang, \needdata{name}, and \needdata{name}%
+\thanks{The authors are with the School of Electrical Engineering and Informatics, Institut Teknologi Bandung, Bandung, Indonesia. This paper is the project report of EL4033 Robotics (2026-2027/I).}}
 
 \maketitle
 
 \input{sections/abstract}
-\input{sections/01_Introduction}
+\input{sections/01_introduction}
 \input{sections/02_problemandmodel}
+\section{Methods: Classical Approach}
 \input{sections/03a_methods_classical}
 \input{sections/03b_methods_deeplearning}
+\section{Mathematical Analysis}
 \input{sections/04a_analysis_classical}
 \input{sections/04b_analysis_deeplearning}
 \input{sections/05_experimentsandresults}
+\input{sections/05b_ablation}
 \input{sections/06_discussion}
+\input{sections/06b_discussion_sota}
 \input{sections/07_conclusion}
 \input{sections/08_contributiontable}
 \input{sections/09_references}
-
-\bibliographystyle{IEEEtran}
-\bibliography{references}
 
 \end{document}

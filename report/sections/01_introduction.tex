@@ -1,48 +1,56 @@
 \section{Introduction}
+\label{sec:intro}
 
-Point cloud registration is a fundamental process in 3D perception, 
-particularly in applications involving LiDAR-based localization, 
-mapping, and autonomous navigation. The objective of registration 
-is to estimate a rigid transformation consisting of rotation and 
-translation that aligns a source point cloud with a target point 
-cloud. However, achieving accurate alignment under real-world 
-conditions remains challenging due to sensor noise, outliers, 
-and partial overlap between point clouds captured from different 
-sensor positions.
+A LiDAR returns a point cloud, a set of range measurements that contains noise, outliers, and missing data~\cite{bayuwindra2026sensing}. Point cloud registration estimates the rotation and translation that align two such clouds. In a perception pipeline this step forms the LiDAR back-end, where aligning consecutive scans yields the motion of the robot~\cite{bayuwindra2026perception}. A wrong alignment therefore corrupts both the estimated pose and the map built from it. Registration becomes hard when the two scans overlap only partly, because points without a true match then enter the estimate.
 
 \subsection{Related Work and State of the Art}
 
-One of the most widely used classical approaches is the 
-Iterative Closest Point (ICP) algorithm. An extension of this 
-approach, Generalized Iterative Closest Point (GICP), was 
-introduced by Segal et al. (2009). GICP integrates local 
-geometric characteristics from both source and target point 
-clouds through a probabilistic framework. By considering the 
-geometric distribution of neighboring points, GICP can achieve 
-improved registration accuracy compared to conventional ICP. 
-Nevertheless, its performance is still affected by the quality 
-of the initial alignment and the degree of overlap between 
-the point clouds.
+\subsubsection{Local Registration}
+Local methods refine an initial pose by alternating data association with a pose update. The Iterative Closest Point (ICP) algorithm~\cite{besl1992icp} pairs each source point with its nearest target point, while the point-to-plane variant~\cite{chen1992} measures the error along the target surface normal. Generalized-ICP (GICP) models locally planar structure in both scans and places the two metrics in one probabilistic framework~\cite{segal2009gicp}. The Normal Distributions Transform (NDT) replaces point matches with a grid of normal distributions~\cite{biber2003ndt}, and its 3D extension was faster and slightly more reliable than standard ICP on mine data~\cite{magnusson2007ndt}. Trimmed ICP fits the pose only to the pairs with the smallest residuals~\cite{chetverikov2002tricp}.
 
-Recent advances in deep learning have led to the development 
-of learning-based registration methods to improve point cloud 
-correspondence. One notable proposal is Deep Closest Point, 
-proposed by Wang and Solomon (2019), which combines learned 
-feature embeddings, an attention mechanism, and singular 
-value decomposition (SVD) to estimate rigid transformations. 
-Unlike conventional ICP, DCP learns geometric representations 
-from training data to establish point correspondences. However, 
-its performance depends on the characteristics of the training 
-dataset and the conditions encountered during testing.
+All of these methods need a good initial guess~\cite{bayuwindra2026perception}. KISS-ICP obtains it from a constant-velocity motion model and reports an average translational error of 0.50\% on KITTI~\cite{geiger2012kitti} sequences 00 to 10~\cite{vizzo2023kiss}. That result does not carry over to scan pairs without a motion prior.
 
-\subsection{Project Objective}
+\subsubsection{Global Registration}
+Global methods remove the dependence on the initial pose. Go-ICP searches $SE(3)$ by branch and bound and guarantees the global optimum of the ICP error~\cite{yang2016goicp}, but takes 15.4~s for 1024 points where ICP takes 4.7~ms~\cite{wang2019dcp}. Feature-based methods match local descriptors such as FPFH~\cite{rusu2009fpfh} and pass the matches to a robust solver. Fast Global Registration (FGR) uses graduated non-convexity~\cite{zhou2016fgr}. TEASER++ combines truncated least squares with maximum clique pruning and is reported to tolerate more than 99\% outliers when the scale is known~\cite{yang2021teaser}. The descriptor still limits both. On the low-overlap 3DLoMatch set, FPFH with TEASER++ succeeds on 13.25\% of pairs, against 75.00\% for a learned matcher~\cite{seo2025bufferx}.
 
-This project aims to evaluate and compare Generalized Iterative 
-Closest Point (GICP) and Deep Closest Point (DCP) as classical 
-and deep learning-based approaches to point cloud registration, 
-respectively. Both methods are tested using simulated LiDAR 
-point clouds under different conditions, including varying 
-levels of noise, outliers, and partial overlap. The comparison 
-considers three main performance aspects: registration accuracy, 
-robustness under challenging data conditions, and computational 
-efficiency.
+\subsubsection{Learned Registration}
+PointNetLK aligns global PointNet features in a Lucas-Kanade loop and computes no point matches~\cite{aoki2019pointnetlk}. Deep Closest Point (DCP) predicts soft matches with a Transformer and recovers the pose by singular value decomposition~\cite{wang2019dcp}. On complete ModelNet40~\cite{wu2015shapenets} shapes, DCP reports a rotation RMSE of $1.14^\circ$~\cite{wang2019dcp}. When each cloud keeps 768 of its 1024 points, the RMSE is $6.71^\circ$~\cite{wang2019prnet}, because DCP requires every point to have a counterpart~\cite{yew2020rpmnet}.
+
+Later networks let points remain unmatched. PRNet matches detected keypoints only~\cite{wang2019prnet}, and RPM-Net adds a slack row and column to its matching matrix~\cite{yew2020rpmnet}. Predator predicts which points lie in the overlap~\cite{huang2021predator}, and GeoTransformer matches superpoints and estimates the pose without RANSAC~\cite{qin2022geotransformer}. Table~\ref{tab:sota} compares the published results.
+
+\begin{table*}[t]
+\caption{Published Results of Classical and Learned Registration Methods}
+\label{tab:sota}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llllccc@{}}
+\toprule
+ & & & & \multicolumn{2}{c}{Partial, noisy ModelNet40$^{\mathrm{a}}$} & KITTI pairs$^{\mathrm{b}}$ \\
+\cmidrule(lr){5-6}\cmidrule(l){7-7}
+Method & Pose estimation & Initial pose & Treatment of non-overlap & Rot. ($^\circ$) / Trans. & Time$^{\mathrm{c}}$ (ms) & RTE (cm) / RRE ($^\circ$) / RR (\%) \\
+\midrule
+ICP~\cite{besl1992icp} & Iterative closest point & Required & None & 27.250 / 0.280 & 18 & n/r \\
+FGR~\cite{zhou2016fgr} & Graduated non-convexity & Not required & Robust kernel & 30.839 / 0.192 & 84 & n/r \\
+PointNetLK~\cite{aoki2019pointnetlk} & Lucas-Kanade on features & Required & Visibility resampling & 29.725 / 0.297 & 176 & n/r \\
+DCP~\cite{wang2019dcp} & Soft matching, SVD & Training range & None & 12.607 / 0.169 & 9 & n/r \\
+RPM-Net~\cite{yew2020rpmnet} & Sinkhorn matching, SVD & Training range & Slack row and column & 1.712 / 0.018 & 52 & n/r \\
+Predator~\cite{huang2021predator} & Feature matching, RANSAC & Not required & Overlap attention & 1.739 / 0.019 & n/r & 6.8 / 0.27 / 99.8 \\
+GeoTransformer~\cite{qin2022geotransformer} & Superpoints, local-to-global & Not required & Patch matching & n/r & n/r & 6.8 / 0.24 / 99.8 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{0.97\textwidth}{\scriptsize n/r: not reported in the cited benchmark. RTE, RRE: relative translation and rotation error. RR: registration recall. $^{\mathrm{a}}$About 70\% of points retained. Mean isotropic errors from~\cite{yew2020rpmnet}, except Predator from~\cite{huang2021predator}. $^{\mathrm{b}}$From~\cite{qin2022geotransformer}. $^{\mathrm{c}}$1024 points, from~\cite{yew2020rpmnet}. ICP and FGR ran on a CPU, the others on a GPU.}
+\end{table*}
+
+\subsubsection{Research Gap}
+The advantage of learned methods depends on the test domain. Deep registration networks generalize poorly when voxel sizes, keypoint detectors, or raw coordinates are tied to the training data, and in one recent benchmark the handcrafted combination of FPFH and FGR still reaches 98.74\% success on KITTI~\cite{seo2025bufferx}. A learned model can also fail silently on unusual inputs~\cite{bayuwindra2026perception}. The object-level studies above train and test on ModelNet40 and vary noise and overlap in separate experiments, so they do not show what happens outside the training domain.
+
+\subsection{Objective and Contributions}
+This paper compares one classical and one learned method on identical scan pairs. The classical method is a multi-start Robust-GICP. The learned method is a DCP network with a confidence weight for every point. The contributions are:
+\begin{itemize}
+    \item a comparison under controlled noise, outliers, and partial overlap, both inside the training domain (ModelNet40 objects) and outside it (simulated LiDAR scans);
+    \item an ablation that isolates the effect of multi-start search, confidence weights, and pose refinement;
+    \item a masked refinement that limits ICP to the points the network marks as overlapping.
+\end{itemize}
