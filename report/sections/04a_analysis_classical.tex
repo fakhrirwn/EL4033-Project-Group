@@ -1,0 +1,29 @@
+% Member 2 (A2): Mathematical Analysis — Classical (~0.75 page, ~460 words + 1 figure)
+% Directly tied to the identical 9-scenario (n=300/scenario) benchmark against Member 3's WeightedDCP.
+
+\subsection{Mathematical Analysis of Robust-GICP}
+\label{sec:analysis_classical}
+
+We analyze \texttt{robust\_gicp} mathematically across manifold convergence, basin of convergence, M-estimator robustness, partial-overlap observability/CRLB, and computational complexity, validated directly on the $9$ frozen test scenarios ($300$ pairs each, $n=512$, success thresholds $e_R < 5^\circ$, $e_t < 0.1$; Fig.~\ref{fig:classical_vs_dl}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig_classical_vs_dl_9scenarios.png}
+\caption{Head-to-head benchmark on identical frozen test sets ($9$ scenarios $\times$ $300$ pairs): Open3D ICP baseline, Member~2's \texttt{robust\_gicp}, and Member~3's Deep Learning models (\texttt{DCP}, \texttt{WeightedDCP}, and hybrid \texttt{WeightedDCP+ICP}). Top: median rotation error ($^\circ$). Bottom: registration success rate ($\%$).}
+\label{fig:classical_vs_dl}
+\end{figure*}
+
+\subsubsection{Manifold Convergence and Accuracy}
+Parameterizing increments via $\exp:\mathfrak{se}(3)\to SE(3)$ guarantees exact orthogonality ($R^\top R = I_3$, $\det R = +1$) throughout optimization. Because GICP's normal matrix $H = \sum w_i J_i^\top M_i J_i$ approximates the Gauss--Newton Hessian of the plane-to-plane Mahalanobis energy~(\ref{eq:rgicp_obj}), \texttt{robust\_gicp} exhibits superlinear local convergence once correspondences stabilize. On full-overlap clean clouds (\texttt{bersih}), this drives median errors down to $e_R = 0.03^\circ$ and $e_t = 0.0002$ ($91.0\%$ success)---nearly $50\times$ finer precision than single-pass \texttt{WeightedDCP} ($1.45^\circ$, $0.0100$, $84.7\%$ success) and $30\times$ finer than Point-to-Point ICP ($0.93^\circ$, $0.0071$, $83.3\%$).
+
+\subsubsection{Basin of Convergence and Local Minima}
+The joint nearest-neighbor objective is piecewise quadratic with discontinuous gradient jumps across Voronoi boundaries whenever $c(i)$ switches. Single-start local GICP therefore has a finite capture radius ($\sim 30^\circ\text{--}40^\circ$), yielding only $\sim 40\%$ success under uniform $[-45^\circ, 45^\circ]^3$ Euler perturbations (geodesic angles up to $78^\circ$). Covering $SO(3)$ with $11$ deterministic restarts in Stage~1 reduces worst-case initial angular distance to the nearest seed below $\sim 30^\circ$, lifting clean success from $40\%$ to $91.0\%$ without learned weights.
+
+\subsubsection{Influence Function and Outlier Breakdown}
+An M-estimator's influence function $\psi(r)=\rho'(r)$ characterizes outlier sensitivity. Unweighted $L_2$-ICP has unbounded linear influence $\psi_{L_2}(r)=r$ ($0\%$ breakdown point), causing Open3D ICP to drop from $83.3\%$ (\texttt{bersih}) to $69.7\%$ under $20\%$ outliers (\texttt{outlier\_tinggi}). By contrast, our $k$-NN SOR pre-filter coupled with redescending Cauchy ($\psi(r)\propto r/(1+r^2/c^2)\to 0$) and finite-rejection Tukey ($\psi(r)=0$ for $|r|\ge c$) kernels completely neutralizes gross outliers: \texttt{robust\_gicp} achieves $92.7\%$ success ($e_R=0.08^\circ$, $e_t=0.0006$) on \texttt{outlier\_tinggi}, surpassing \texttt{WeightedDCP} ($77.0\%$) by $+15.7\%$ and even hybrid \texttt{WeightedDCP+ICP} ($90.7\%$). Under high isotropic noise (\texttt{noise\_tinggi}, $\sigma=0.03$), however, local $16$-NN PCA plane normals degrade when $\sigma$ approaches neighbor spacing ($d_0\approx 0.08$), reducing \texttt{robust\_gicp} to $71.0\%$ vs.\ \texttt{WeightedDCP}'s $81.7\%$.
+
+\subsubsection{Partial-Overlap Observability and Tangential Slip}
+Under additive noise $\sigma$, the point-to-plane Fisher Information Matrix $\mathcal{I}(\xi) = \sigma^{-2}\sum_{i\in\mathcal{I}} J_{\text{pl},i}^\top J_{\text{pl},i}$ sets the Cram\'er--Rao Lower Bound $\mathrm{Cov}(\hat{\xi})\succeq \mathcal{I}(\xi)^{-1}$. Crucially, GICP's regularized covariance $C_i = U_i\operatorname{diag}(\epsilon, 1, 1)U_i^\top$ penalizes normal displacement by $\epsilon^{-1}=10^3\times$ more than tangential displacement. Under opposite-side cropping (\texttt{overlap\_75}, \texttt{gabungan}), missing opposite faces leave tangential translation weakly constrained: \texttt{robust\_gicp} still achieves the lowest median rotation error ($1.43^\circ$ on \texttt{overlap\_75}, $2.81^\circ$ on \texttt{gabungan}, beating \texttt{WeightedDCP}'s $2.95^\circ/3.48^\circ$), yet tangential slip inflates median $e_t$ to $0.165/0.133$ (above the $0.10$ threshold), limiting success to $31.0\%/32.0\%$ vs.\ \texttt{WeightedDCP}'s $73.7\%/67.3\%$ (and $7.0\%/0.0\%$ at $50\%/25\%$ overlap).
+
+\subsubsection{Computational Complexity}
+For $N$ points, SOR and $k$-NN PCA take $O(N k\log N)$, Stage~1 screening over $S=18$ subsampled hypotheses takes $O(S K_c N_{\text{sub}}\log N)$, and Stage~2 GICP takes $O(K N\log N)$ for KD-Tree queries plus $O(K N)$ for batched $3\times 3$ inversions. At $N=512$, \texttt{robust\_gicp} averages $106$\,ms/pair on CPU (zero training, zero GPU), trading higher latency against \texttt{WeightedDCP}'s fixed $\sim 11.3$\,ms GPU forward pass for $30\text{--}50\times$ higher precision in full-overlap and heavy-outlier regimes.
