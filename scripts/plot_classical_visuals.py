@@ -44,58 +44,55 @@ plt.rcParams.update(
 
 
 def plot_pipeline_diagram(out_path: Path) -> None:
-    """Draw a clean horizontal IEEE block diagram of Robust-GICP (mirrors 03b architecture figure)."""
-    fig, ax = plt.subplots(figsize=(7.2, 2.05))
+    """Draw a clean horizontal black-and-white IEEE block diagram of Robust-GICP (matches Fig. 2)."""
+    fig, ax = plt.subplots(figsize=(7.2, 1.72))
     ax.set_xlim(0, 10.6)
-    ax.set_ylim(0, 2.75)
+    ax.set_ylim(0.02, 2.22)
     ax.axis("off")
 
     boxes = [
-        (0.15, 0.72, 1.35, 1.35, "#eef4fb", "#3b6ea5",
+        (0.15, 0.72, 1.35, 1.35, "#ffffff", "#111111",
          "Input Scans", r"$\mathcal{P}\in\mathbb{R}^{N\times 3}$" + "\n" + r"$\mathcal{Q}\in\mathbb{R}^{M\times 3}$" + "\n(unaligned)"),
-        (1.90, 0.72, 1.65, 1.35, "#edf7ed", "#2e7d32",
+        (1.90, 0.72, 1.65, 1.35, "#f6f6f6", "#111111",
          "1. Adaptive SOR", r"$k=8$ KD-Tree" + "\n" + r"$d_0=\mathrm{med}(\bar{d}_k)$" + "\n" + r"reject $>2.2\,\mathrm{MAD}$"),
-        (3.95, 0.72, 2.05, 1.35, "#fff4e5", "#d97706",
-         "2. Coarse Screening", r"11 $SO(3)$ seeds" + "\n" + r"($t_0\!=\!\Delta\mu$ & $t_0\!=\!0$)" + "\n" + r"6 Kabsch $\to$ top-2"),
-        (6.40, 0.72, 2.40, 1.35, "#f3e8ff", "#6b21a8",
-         r"3. Fine $\mathfrak{se}(3)$ GICP", r"16-NN PCA $C_i$ ($\epsilon\!=\!10^{-3}$)" + "\n" + "Reciprocal NN + Gate\n" + r"Cauchy $\to$ Tukey LM"),
-        (9.20, 0.72, 1.25, 1.35, "#fdecec", "#b91c1c",
-         "Output Pose", r"$\hat{T}=(\hat{R},\hat{t})$" + "\n" + r"$\in SE(3)$" + "\nmax Eq. (1)"),
+        (3.95, 0.72, 2.05, 1.35, "#f6f6f6", "#111111",
+         "2. Coarse Screening", r"11 $SO(3)$ seeds" + "\n" + r"($t_0\!=\!\bar{q}\!-\!R_0\bar{p}$ & $0$)" + "\n" + r"6 Kabsch $\to$ top-2"),
+        (6.40, 0.72, 2.40, 1.35, "#f6f6f6", "#111111",
+         r"3. Fine $\mathfrak{se}(3)$ GICP", r"16-NN PCA $C_i$ ($\varepsilon_{\mathrm{reg}}\!=\!10^{-3}$)" + "\n" + "Reciprocal NN + Gate\n" + r"Cauchy $\to$ Tukey LM"),
+        (9.20, 0.72, 1.25, 1.35, "#ffffff", "#111111",
+         "Output Pose", r"$\hat{T}=(\hat{R},\hat{t})$" + "\n" + r"$\in SE(3)$" + "\n" + r"$\max\,S(T)$"),
     ]
 
     for x, y, w, h, fc, ec, title, body in boxes:
         patch = FancyBboxPatch(
             (x, y), w, h,
-            boxstyle="round,pad=0.06,rounding_size=0.10",
-            facecolor=fc, edgecolor=ec, linewidth=1.35,
+            boxstyle="round,pad=0.06,rounding_size=0.06",
+            facecolor=fc, edgecolor=ec, linewidth=1.25,
         )
         ax.add_patch(patch)
         ax.text(x + w / 2, y + h - 0.24, title, ha="center", va="top",
-                fontsize=8.3, fontweight="bold", color=ec)
+                fontsize=8.3, fontweight="bold", color="#111111")
         ax.text(x + w / 2, y + h / 2 - 0.14, body, ha="center", va="center",
-                fontsize=7.3, color="#222222", linespacing=1.3)
+                fontsize=7.3, color="#1a1a1a", linespacing=1.3)
 
     # Arrows between main blocks
     arrow_xs = [(1.56, 1.84), (3.61, 3.89), (6.06, 6.34), (8.86, 9.14)]
     for x0, x1 in arrow_xs:
         ax.annotate(
             "", xy=(x1, 1.40), xytext=(x0, 1.40),
-            arrowprops=dict(arrowstyle="-|>", color="#333333", lw=1.35, mutation_scale=11),
+            arrowprops=dict(arrowstyle="-|>", color="#111111", lw=1.25, mutation_scale=11),
         )
 
     # Bottom scale-invariance & feedback annotations
     ax.annotate(
         "", xy=(7.60, 0.64), xytext=(2.72, 0.64),
-        arrowprops=dict(arrowstyle="-|>", color="#2e7d32", lw=1.0, ls="--",
+        arrowprops=dict(arrowstyle="-|>", color="#222222", lw=1.0, ls="--",
                         connectionstyle="arc3,rad=0.12", mutation_scale=9),
     )
-    ax.text(5.16, 0.14, r"Intrinsic scale $(d_0, s_r)$ sets all distance gates & consensus $\tau$ (scale-invariant)",
-            ha="center", va="bottom", fontsize=7.2, color="#2e7d32", style="italic")
+    ax.text(5.16, 0.12, r"Intrinsic scale $(d_0, s_r)$ sets all distance gates & consensus $\tau$ (scale-invariant)",
+            ha="center", va="bottom", fontsize=7.2, color="#222222", style="italic")
 
-    ax.text(5.3, 2.52, "Scale-Adaptive Multi-Start Reciprocal Robust-GICP Pipeline",
-            ha="center", va="top", fontsize=9.5, fontweight="bold", color="#111111")
-
-    fig.tight_layout(pad=0.2)
+    fig.tight_layout(pad=0.15)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
     fig.savefig(out_path.with_suffix(".pdf"), bbox_inches="tight")
@@ -125,23 +122,23 @@ def plot_mechanics_figure(out_path: Path) -> None:
     # Panel (a): M-Estimator Influence Functions psi(r)
     # ------------------------------------------------------------------
     ax0 = fig.add_subplot(gs[0, 0])
-    r = np.linspace(0.0, 3.5, 300)
-    c_c = 1.0
-    c_t = 2.0
-    psi_l2 = r
-    psi_cauchy = r / (1.0 + (r / c_c) ** 2)
-    psi_tukey = np.where(r < c_t, r * (1.0 - (r / c_t) ** 2) ** 2, 0.0)
+    u = np.linspace(0.0, 3.0, 300)
+    psi_l2 = u
+    psi_cauchy = u / (1.0 + u ** 2)
+    psi_tukey = np.where(u < 1.0, u * (1.0 - u ** 2) ** 2, 0.0)
 
-    ax0.plot(r, psi_l2, "--", color="#4c78a8", label=r"$L_2$ ICP (unbounded)")
-    ax0.plot(r, psi_cauchy, "-", color="#d97706", label=r"Cauchy ($k\leq 14$)")
-    ax0.plot(r, psi_tukey, "-", color="#2ca02c", label=r"Tukey ($k>14$)")
-    ax0.set_xlim(0, 3.5)
-    ax0.set_ylim(0, 2.6)
+    ax0.plot(u, psi_l2, "--", color="#4c78a8", label=r"$L_2$ ICP (unbounded)")
+    ax0.plot(u, psi_cauchy, "-", color="#d97706", label=r"Cauchy ($k\leq 14$)")
+    ax0.plot(u, psi_tukey, "-", color="#2ca02c", label=r"Tukey ($k>14$)")
+    ax0.axvline(1.0, color="#888888", linestyle=":", lw=0.9)
+    ax0.text(1.06, 0.08, r"$r=c$", fontsize=6.4, color="#555555")
+    ax0.set_xlim(0, 3.0)
+    ax0.set_ylim(0, 1.8)
     ax0.set_xlabel(r"Normalized residual $r / c$")
-    ax0.set_ylabel(r"Influence $\psi(r)$")
+    ax0.set_ylabel(r"Normalized influence $\psi(r)/c$")
     ax0.set_title("(a) M-Estimator Influence")
     ax0.grid(True, alpha=0.3, linestyle="--")
-    ax0.legend(loc="upper left", fontsize=6.2, frameon=True)
+    ax0.legend(loc="upper left", fontsize=6.1, frameon=True)
 
     # ------------------------------------------------------------------
     # Panel (b): Real per-iteration se(3) convergence on Clean test pairs
@@ -177,7 +174,7 @@ def plot_mechanics_figure(out_path: Path) -> None:
     ax1.axvline(14.5, color="#888888", linestyle=":", lw=1.0)
     ax1.text(15.4, 12.0, "Tukey\nphase", fontsize=6.5, color="#555555", va="top")
     ax1.set_xlabel(r"Stage-2 iteration $k$")
-    ax1.set_ylabel(r"Median $e_R$ [deg] (log)")
+    ax1.set_ylabel(r"Median RRE [deg] (log)")
     ax1.set_title("(b) Local Convergence")
     ax1.grid(True, alpha=0.3, linestyle="--")
     ax1.legend(loc="lower left", fontsize=6.2, frameon=True)
@@ -204,7 +201,7 @@ def plot_mechanics_figure(out_path: Path) -> None:
     et_o = float(dl_metrics.translation_error(d_out["t"][best_oi], best_o_T[:3, 3]))
     ax2.scatter(t_o[:, 0], t_o[:, 1], t_o[:, 2], c="#1f77b4", s=2.2, alpha=0.45)
     ax2.scatter(s_o[:, 0], s_o[:, 1], s_o[:, 2], c="#2ca02c", s=2.5, alpha=0.65)
-    ax2.set_title(f"(c) Outliers 20%\n$e_R$={er_o:.2f}°, $e_t$={et_o:.4f}", fontsize=8.0, pad=1)
+    ax2.set_title(f"(c) Outliers 20%\nRRE={er_o:.2f}°, RTE={et_o:.4f}", fontsize=8.0, pad=1)
     ax2.view_init(elev=22, azim=-50)
     ax2.set_xticks([]); ax2.set_yticks([]); ax2.set_zticks([])
     lim = 1.15
@@ -229,7 +226,7 @@ def plot_mechanics_figure(out_path: Path) -> None:
     et_v = float(dl_metrics.translation_error(d_ov["t"][best_vi], best_v_T[:3, 3]))
     ax3.scatter(t_v[:, 0], t_v[:, 1], t_v[:, 2], c="#1f77b4", s=2.2, alpha=0.45)
     ax3.scatter(s_v[:, 0], s_v[:, 1], s_v[:, 2], c="#d62728", s=2.5, alpha=0.65)
-    ax3.set_title(f"(d) Overlap 75% (Slip)\n$e_R$={er_v:.2f}°, $e_t$={et_v:.3f}", fontsize=8.0, pad=1)
+    ax3.set_title(f"(d) Overlap 75% (Slip)\nRRE={er_v:.2f}°, RTE={et_v:.3f}", fontsize=8.0, pad=1)
     ax3.view_init(elev=22, azim=-50)
     ax3.set_xticks([]); ax3.set_yticks([]); ax3.set_zticks([])
     ax3.set_xlim(-lim, lim); ax3.set_ylim(-lim, lim); ax3.set_zlim(-lim, lim)

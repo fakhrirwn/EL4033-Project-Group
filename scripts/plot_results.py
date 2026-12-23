@@ -7,14 +7,22 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_PATH = ROOT / "results" / "benchmark_summary.csv"
+RAW_CSV_PATH = ROOT / "results" / "benchmark_raw.csv"
 FIG_DIR = ROOT / "report" / "figures"
 TAB_DIR = ROOT / "report" / "tables"
 
 DISPLAY_NAMES = {
     "identity": "Identity",
     "robust_gicp": "Robust-GICP",
-    "weighted_dcp": "Weighted-DCP",
-    "weighted_dcp_icp": "Weighted-DCP+ICP",
+    "weighted_dcp": "Weighted DCP",
+    "weighted_dcp_icp": "Weighted DCP + ICP",
+}
+
+METHOD_STYLES = {
+    "identity": dict(color="#1f77b4", marker="v", linestyle=":", linewidth=1.4, zorder=2),
+    "robust_gicp": dict(color="#ff7f0e", marker="o", linestyle="-", linewidth=1.8, zorder=5),
+    "weighted_dcp": dict(color="#2ca02c", marker="s", linestyle="--", linewidth=1.5, zorder=3),
+    "weighted_dcp_icp": dict(color="#d62728", marker="D", linestyle="-.", linewidth=1.5, zorder=4),
 }
 
 METHOD_ORDER = {
@@ -50,6 +58,20 @@ def load_summary():
         return list(csv.DictReader(f))
 
 
+def load_raw_quartiles():
+    """Compute exact (Q25, Q50, Q75) of RRE from benchmark_raw.csv so whiskers stay non-negative."""
+    buckets = defaultdict(list)
+    with open(RAW_CSV_PATH, "r") as f:
+        for r in csv.DictReader(f):
+            key = (r["group"], r["param_val"], r["method"])
+            buckets[key].append(float(r["rre_deg"]))
+    out = {}
+    for k, vals in buckets.items():
+        q25, q50, q75 = np.percentile(vals, [25, 50, 75])
+        out[k] = (float(q25), float(q50), float(q75))
+    return out
+
+
 def group_by_method(rows, group_name):
     data = defaultdict(list)
     for r in rows:
@@ -65,41 +87,51 @@ def save_fig(fig, name):
     plt.close(fig)
 
 
-def plot_yaw_sweep(rows):
+def plot_yaw_sweep(rows, raw_q):
     data = group_by_method(rows, "yaw_sweep")
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.6))
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.35))
+    offsets = {"identity": -0.6, "robust_gicp": -0.2, "weighted_dcp": 0.2, "weighted_dcp_icp": 0.6}
 
     for m, m_rows in data.items():
         m_rows.sort(key=lambda r: float(r["param_val"]))
-        x = [float(r["param_val"]) for r in m_rows]
+        x = np.array([float(r["param_val"]) for r in m_rows])
         sr = [float(r["success_mean"]) * 100 for r in m_rows]
-        rre = [float(r["rre_deg_median"]) for r in m_rows]
-        rre_iqr = [float(r["rre_deg_iqr"]) / 2 for r in m_rows]
+        meds, lo_err, hi_err = [], [], []
+        for r in m_rows:
+            q25, q50, q75 = raw_q[("yaw_sweep", r["param_val"], m)]
+            meds.append(q50)
+            lo_err.append(max(q50 - q25, 0.0))
+            hi_err.append(max(q75 - q50, 0.0))
         label = DISPLAY_NAMES.get(m, m)
+        st = METHOD_STYLES.get(m, {})
 
-        axes[0].plot(x, sr, marker="o", label=label)
-        axes[1].errorbar(x, rre, yerr=rre_iqr, marker="s", capsize=3, label=label)
+        axes[0].plot(x, sr, label=label, **st)
+        axes[1].errorbar(
+            x + offsets.get(m, 0.0), meds, yerr=[lo_err, hi_err],
+            capsize=2.5, label=label, **st
+        )
 
     axes[0].set_xlabel("Max Initial Yaw [deg]")
     axes[0].set_ylabel("Success Rate [%]")
-    axes[0].set_ylim(-5, 105)
+    axes[0].set_ylim(-3, 55)
     axes[0].set_title("(a) Basin of Convergence")
 
     axes[1].set_xlabel("Max Initial Yaw [deg]")
-    axes[1].set_ylabel("Median RRE [deg] ($\\pm$IQR/2)")
+    axes[1].set_ylabel("Median RRE [deg] (Q25–Q75)")
+    axes[1].set_ylim(bottom=0)
     axes[1].set_title("(b) Rotation Error vs. Initial Yaw")
 
-    axes[0].legend(loc="best")
+    axes[0].legend(loc="upper right", fontsize=7.5, frameon=True)
     fig.tight_layout()
     save_fig(fig, "fig_yaw_sweep")
 
 
 def plot_stress_sweeps(rows):
-    fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.4))
+    fig, axes = plt.subplots(1, 3, figsize=(7.1, 2.15))
     configs = [
         ("noise_sweep", "Range Noise $\\sigma$ [m]", "(a) Noise Sensitivity"),
         ("outlier_sweep", "Outlier Ratio", "(b) Outlier Sensitivity"),
-        ("overlap_sweep", "Crop Level (Overlap)", "(c) Partial Overlap"),
+        ("overlap_sweep", "Crop Retention Level", "(c) Scan Cropping"),
     ]
 
     for ax, (gname, xlabel, title) in zip(axes, configs):
@@ -109,20 +141,21 @@ def plot_stress_sweeps(rows):
             x = [float(r["param_val"]) for r in m_rows]
             sr = [float(r["success_mean"]) * 100 for r in m_rows]
             label = DISPLAY_NAMES.get(m, m)
-            ax.plot(x, sr, marker="o", label=label)
+            st = METHOD_STYLES.get(m, {})
+            ax.plot(x, sr, label=label, **st)
         ax.set_xlabel(xlabel)
         ax.set_title(title)
-        ax.set_ylim(-5, 105)
+        ax.set_ylim(-3, 55)
 
     axes[0].set_ylabel("Success Rate [%]")
-    axes[0].legend(loc="best")
+    axes[1].legend(loc="upper right", fontsize=7.0, frameon=True)
     fig.tight_layout()
     save_fig(fig, "fig_stress_sweeps")
 
 
 def plot_scalability(rows):
     data = group_by_method(rows, "scalability")
-    fig, ax = plt.subplots(figsize=(3.5, 2.5))
+    fig, ax = plt.subplots(figsize=(3.45, 2.25))
 
     for m, m_rows in data.items():
         m_rows.sort(key=lambda r: float(r["param_val"]))
@@ -130,12 +163,14 @@ def plot_scalability(rows):
         t_ms = [float(r["time_s_mean"]) * 1000 for r in m_rows]
         t_std = [float(r["time_s_std"]) * 1000 for r in m_rows]
         label = DISPLAY_NAMES.get(m, m)
-        ax.errorbar(x, t_ms, yerr=t_std, marker="o", capsize=3, label=label)
+        st = METHOD_STYLES.get(m, {})
+        ax.errorbar(x, t_ms, yerr=t_std, capsize=2.5, label=label, **st)
 
     ax.set_xlabel("Number of Points $N$")
     ax.set_ylabel("Runtime [ms] (mean $\\pm$ std)")
+    ax.set_ylim(-30, 1220)
     ax.set_title("Computational Scalability")
-    ax.legend(loc="best")
+    ax.legend(loc="upper left", fontsize=6.8, frameon=True, framealpha=0.92)
     fig.tight_layout()
     save_fig(fig, "fig_scalability")
 
@@ -153,7 +188,7 @@ def generate_latex_table(rows):
     lines = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Quantitative Benchmark across Operating Regimes (Mean $\pm$ Std).}",
+        r"\caption{Simulated LiDAR Benchmark Across Operating Regimes ($N_{\text{pairs}}=30$, $N=2048$, Mean $\pm$ Std; SR: $\mathrm{RRE}<5^\circ$, $\mathrm{RTE}<0.5$\,m).}",
         r"\label{tab:main_benchmark}",
         r"\resizebox{\columnwidth}{!}{%",
         r"\begin{tabular}{llcccc}",
@@ -191,7 +226,8 @@ def generate_latex_table(rows):
 
 def main():
     rows = load_summary()
-    plot_yaw_sweep(rows)
+    raw_q = load_raw_quartiles()
+    plot_yaw_sweep(rows, raw_q)
     plot_stress_sweeps(rows)
     plot_scalability(rows)
     generate_latex_table(rows)

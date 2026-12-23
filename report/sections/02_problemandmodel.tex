@@ -1,132 +1,54 @@
-\section{Problem Formulation and System Modelling}
+\section{Problem Formulation and System Modeling}
+\label{sec:problem}
 
 \subsection{Problem Formulation}
-
-Point cloud registration aims to align two 3D LiDAR point clouds captured from different sensor poses. This is achieved by finding a rigid transformation that brings the source point cloud into alignment with the target point cloud. The two point clouds are defined as
-
+Point cloud registration aligns a source 3D cloud $\mathcal{P} = \{p_i \in \mathbb{R}^3\}_{i=1}^{N}$ with a target cloud $\mathcal{Q} = \{q_j \in \mathbb{R}^3\}_{j=1}^{M}$ captured from different sensor poses by estimating a rigid transformation $T \in SE(3)$:
 \begin{equation}
-    P = \{p_i \in \mathbb{R}^3\}_{i=1}^{N},
-    \quad
-    Q = \{q_j \in \mathbb{R}^3\}_{j=1}^{M},
+    T = \begin{bmatrix} R & t \\ 0_{1\times 3} & 1 \end{bmatrix} \in SE(3),
+    \quad R^\top R = I_3,\; \det(R) = 1,
+    \label{eq:se3}
 \end{equation}
-
-where $N$ and $M$ represent the number of points in the source and target point clouds, respectively.
-
-To align the two point clouds, a rotation matrix $R \in SO(3)$ and a translation vector $t \in \mathbb{R}^3$ must be estimated. The position of each source point after applying this transformation is given by
-
+which maps each source point to $\hat{p}_i = Rp_i + t$. Given unknown point correspondences $c(i)$ and a robust loss $\rho(\cdot)$, registration seeks
 \begin{equation}
-    \hat{p}_i = Rp_i + t.
+    T^* = \arg\min_{T \in SE(3)} \sum_{i=1}^{N} \rho\!\left(\|Rp_i + t - q_{c(i)}\|_2^2\right).
+    \label{eq:reg_obj}
 \end{equation}
+We assume rigid static geometry during each scan pair (no dynamic objects or motion distortion). Under measurement noise, gross outliers, and partial overlap, incorrect correspondences bias~(\ref{eq:reg_obj}) away from the true motion.
 
-Both rotation and translation can be combined into a homogeneous transformation matrix, which belongs to the Special Euclidean group $SE(3)$:
+\subsection{Sensor, Environment, and Noise Modeling}
+We evaluate both methods across two distinct geometric domains:
 
+\emph{1) Unit-Radius CAD Objects (ModelNet40):} Points are normalized to unit radius and corrupted independently in both clouds by additive 3D isotropic Gaussian noise,
 \begin{equation}
-    T =
-    \begin{bmatrix}
-        R & t \\
-        0_{1\times3} & 1
-    \end{bmatrix}
-    \in SE(3),
+    p_i^{\mathrm{obs}} = p_i + \epsilon_i, \qquad \epsilon_i \sim \mathcal{N}(0, \sigma^2 I_3),
+    \label{eq:iso_noise}
 \end{equation}
+followed by replacing a random fraction $\gamma \in [0,1)$ of points with uniform outliers drawn from $[-1,1]^3$.
 
-where the rotation matrix must satisfy the following conditions:
-
+\emph{2) Simulated Outdoor 3D LiDAR Arena:} To model a ground-robot perception back-end, a deterministic simulator generates static outdoor scenes within $[-25, 25]^2$\,m containing a ground plane ($z=0$), 14 axis-aligned boxes, and 10 vertical cylinders (leaving a $4$\,m clearance around the sensor). A 32-beam, 360-azimuth ray-cast LiDAR (elevation $-24.8^\circ$ to $2.0^\circ$, range $r \in [1, 40]$\,m, mounting height $1.73$\,m) casts unit rays $d_i$ from each pose. After random return dropout, surviving ray ranges receive 1D Gaussian range noise along the beam,
 \begin{equation}
-    R^TR = I, \qquad \det(R)=1.
+    r_i^{\mathrm{obs}} = r_i + \nu_i, \quad \nu_i \sim \mathcal{N}(0, \sigma^2), \quad p_i^{\mathrm{obs}} = r_i^{\mathrm{obs}} d_i,
+    \label{eq:range_noise}
 \end{equation}
+producing anisotropic 3D point covariance $\sigma^2 d_i d_i^\top$ along each ray. A fraction $\gamma$ of surviving returns is then replaced by uniform clutter ranges $r_i^{\mathrm{obs}} \sim \mathcal{U}(1, 40)$\,m.
 
-The goal of registration is to find the transformation that minimizes the distance between corresponding points in the two point clouds. This can be formulated as
-
+\subsection{Partial Overlap Modeling}
+Viewpoint change and occlusion cause only a subset $\mathcal{P}_{\mathrm{overlap}} \subseteq \mathcal{P}$ to lie in the region observed by both scans, quantified by the overlap ratio
 \begin{equation}
-\begin{aligned}
-    T^* = \underset{T\in SE(3)}{\arg\min}
-    \sum_{i=1}^{N}
-    \rho\left(
-    \|Rp_i+t-q_{c(i)}\|_2^2
-    \right),
-\end{aligned}
+    \eta = \frac{|\mathcal{P}_{\mathrm{overlap}}|}{|\mathcal{P}|}.
+    \label{eq:overlap}
 \end{equation}
+In both domains, partial overlap is controlled by cropping $\mathcal{P}$ and $\mathcal{Q}$ from opposite sides along a random direction. On ModelNet40 the crop directly sets $\eta$; in the LiDAR arena, occlusion also removes shared points, so the simulator records the realized noise-free inlier overlap $\eta$ (fraction of transformed source inliers within $0.5$\,m of a target inlier) for every pair.
 
-where $c(i)$ identifies the corresponding target point for each source point, and $\rho(\cdot)$ is a penalty function used to measure the alignment error.
-
-In practical LiDAR applications, registration is more challenging because the acquired point clouds are rarely perfect. Measurement noise, outliers, and partial overlap can make it difficult to identify correct point correspondences. As a result, the estimated transformation may differ from the actual sensor movement.
-
-\subsection{Sensor and Noise Modelling}
-
-In the simulation, LiDAR measurements are represented as ideal point positions affected by additive measurement noise. The observed position of each point is expressed as
-
+\subsection{Ground Truth and Evaluation Metrics}
+For world-frame target and source sensor poses $T_{wt}$ and $T_{ws}$, the ground-truth transformation mapping source into target coordinates is
 \begin{equation}
-    p_i^{\mathrm{obs}} = p_i + \epsilon_i,
+    T_{\mathrm{gt}} = T_{wt}^{-1} T_{ws}.
+    \label{eq:tgt}
 \end{equation}
-
-where $\epsilon_i$ represents measurement noise, modelled as a zero-mean Gaussian distribution:
-
-\begin{equation}
-    \epsilon_i \sim \mathcal{N}(0,\sigma^2 I_3).
-\end{equation}
-
-Here, $\sigma$ determines the noise level, while $I_3$ denotes the $3\times3$ identity matrix. This noise model is also applied independently to the target point cloud.
-
-Apart from measurement noise, outliers are introduced to represent points that do not belong to the actual underlying geometry. These points are randomly distributed within the simulation environment. The resulting point cloud can be expressed as
-
-\begin{equation}
-    P_{\mathrm{obs}} = P_{\mathrm{noise}} \cup O,
-\end{equation}
-
-where $P_{\mathrm{noise}}$ represents the point cloud after noise has been added, and $O$ is the set of outlier points.
-
-The proportion of outliers is controlled using the outlier ratio, defined as
-
-\begin{equation}
-    \gamma =
-    \frac{|O|}{|P_{\mathrm{noise}}|+|O|}.
-\end{equation}
-
-By adjusting $\sigma$ and $\gamma$, different measurement conditions can be simulated to examine how well each registration method handles noisy data and outliers.
-
-\subsection{Partial Overlap Modelling}
-
-When LiDAR sensors capture an environment from different positions and viewing directions, they may not observe exactly the same region. Occlusions and changes in the sensor viewpoint can also result in only part of the two point clouds representing the same environment. This condition is referred to as partial overlap.
-
-The overlap ratio is defined as the proportion of source points that belong to the region observed by both scans:
-
-\begin{equation}
-    \eta = \frac{|P_{\mathrm{overlap}}|}{|P|},
-\end{equation}
-
-where $P_{\mathrm{overlap}}$ represents the subset of source points within the common region of the two point clouds.
-
-As the overlap ratio decreases, fewer corresponding points are available for registration. This makes it more difficult for the algorithm to estimate the correct transformation. In this project, partial overlap is simulated by cropping the point clouds and retaining different proportions of their shared geometry.
-
-\subsection{Simulation Environment and Evaluation}
-
-A controlled simulation environment is developed to compare GICP and DCP under identical experimental conditions. Two point clouds are generated by simulating LiDAR scans from different sensor poses within the same environment. The ground-truth transformation from the source frame to the target frame is obtained from the corresponding sensor poses in the world frame as
-
-\begin{equation}
-    T_{gt} = T_{wt}^{-1} T_{ws},
-\end{equation}
-
-where $T_{wt}$ and $T_{ws}$ represent the target and source sensor poses in the world frame, respectively. Noise, outliers, and cropping are introduced to simulate challenging registration conditions. Both methods receive identical source and target point clouds, while the ground-truth transformation is reserved for performance evaluation.
-
-Both registration methods are provided with identical input point clouds and independently estimate the transformation, denoted as $T_{\mathrm{pred}}$. Their accuracy is evaluated by comparing the estimated transformation with the ground-truth transformation using rotation error (RE) and translation error (TE).
-
-The rotation error measures the angular difference between the ground-truth and estimated rotation matrices:
-
-\begin{equation}
-    \mathrm{RE} =
-    \cos^{-1}\left(
-    \frac{\operatorname{tr}(R_{\mathrm{gt}}^T
-    R_{\mathrm{pred}})-1}{2}
-    \right),
-\end{equation}
-
-where $\operatorname{tr}(\cdot)$ denotes the matrix trace.
-
-Meanwhile, the translation error measures the Euclidean distance between the ground-truth and estimated translation vectors:
-
-\begin{equation}
-    \mathrm{TE} =
-    \|t_{\mathrm{gt}}-t_{\mathrm{pred}}\|_2.
-\end{equation}
-
-In addition to registration accuracy, computational efficiency is assessed by measuring the execution time of each method. Since both methods are evaluated using the same input data and experimental conditions, their performance can be compared consistently in terms of accuracy, robustness, and computational efficiency.
+Both approaches receive identical corrupted clouds $(\mathcal{P}, \mathcal{Q})$ and output $T_{\mathrm{pred}} = (R_{\mathrm{pred}}, t_{\mathrm{pred}}) \in SE(3)$. Accuracy is measured by Relative Rotation Error (RRE, in degrees) and Relative Translation Error (RTE):
+\begin{align}
+    \mathrm{RRE} &= \frac{180}{\pi}\cos^{-1}\!\left(\operatorname{clip}\!\left(\frac{\operatorname{tr}(R_{\mathrm{gt}}^\top R_{\mathrm{pred}})-1}{2},\, -1,\, 1\right)\right), \label{eq:rre} \\
+    \mathrm{RTE} &= \|t_{\mathrm{gt}} - t_{\mathrm{pred}}\|_2. \label{eq:rte}
+\end{align}
+A registration succeeds when $\mathrm{RRE} < \mathrm{RRE}_{\max}$ and $\mathrm{RTE} < \mathrm{RTE}_{\max}$, with project thresholds $(5^\circ, 0.1)$ on unit-radius ModelNet40 and $(5^\circ, 0.5\,\mathrm{m})$ on meter-scale LiDAR. Success Rate (SR) is the percentage of test pairs meeting both criteria, evaluated alongside wall-clock execution time.
