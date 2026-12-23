@@ -41,7 +41,6 @@ with $\lambda = 10^{-3}$ and updates $T \leftarrow \exp(\widehat{\Delta\xi})T$. 
 
 All distance thresholds are derived from $(d_0, s_r)$ and kept fixed across every test scenario: $k=8$ and $2.2\,\mathrm{MAD}$ for outlier filtering; $11$ $SO(3)$ seeds, $N_{\text{sub}}\approx 160$, $6$ trimmed (62--72\%) Cauchy-Kabsch steps, and top-2 selection for Stage~1; and $k_{\text{cov}}=16$, $\epsilon=10^{-3}$, $\lambda=10^{-3}$, $28$ iterations (Cauchy for $k\le 14$, Tukey for $k>14$), and reciprocal nearest-neighbor gating for Stage~2. The returned pose is projected onto $SE(3)$ via polar SVD.
 
-
 \subsection{Deep Learning Methods}
 
 \subsubsection{Network}
