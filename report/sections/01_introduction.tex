@@ -1,0 +1,48 @@
+\section{Introduction}
+
+Point cloud registration is a fundamental process in 3D perception, 
+particularly in applications involving LiDAR-based localization, 
+mapping, and autonomous navigation. The objective of registration 
+is to estimate a rigid transformation consisting of rotation and 
+translation that aligns a source point cloud with a target point 
+cloud. However, achieving accurate alignment under real-world 
+conditions remains challenging due to sensor noise, outliers, 
+and partial overlap between point clouds captured from different 
+sensor positions.
+
+\subsection{Related Work and State of the Art}
+
+One of the most widely used classical approaches is the 
+Iterative Closest Point (ICP) algorithm. An extension of this 
+approach, Generalized Iterative Closest Point (GICP), was 
+introduced by Segal et al. (2009). GICP integrates local 
+geometric characteristics from both source and target point 
+clouds through a probabilistic framework. By considering the 
+geometric distribution of neighboring points, GICP can achieve 
+improved registration accuracy compared to conventional ICP. 
+Nevertheless, its performance is still affected by the quality 
+of the initial alignment and the degree of overlap between 
+the point clouds.
+
+Recent advances in deep learning have led to the development 
+of learning-based registration methods to improve point cloud 
+correspondence. One notable proposal is Deep Closest Point, 
+proposed by Wang and Solomon (2019), which combines learned 
+feature embeddings, an attention mechanism, and singular 
+value decomposition (SVD) to estimate rigid transformations. 
+Unlike conventional ICP, DCP learns geometric representations 
+from training data to establish point correspondences. However, 
+its performance depends on the characteristics of the training 
+dataset and the conditions encountered during testing.
+
+\subsection{Project Objective}
+
+This project aims to evaluate and compare Generalized Iterative 
+Closest Point (GICP) and Deep Closest Point (DCP) as classical 
+and deep learning-based approaches to point cloud registration, 
+respectively. Both methods are tested using simulated LiDAR 
+point clouds under different conditions, including varying 
+levels of noise, outliers, and partial overlap. The comparison 
+considers three main performance aspects: registration accuracy, 
+robustness under challenging data conditions, and computational 
+efficiency.
