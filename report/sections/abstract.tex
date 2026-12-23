@@ -1,9 +1,7 @@
 \begin{abstract}
-This project evaluates and compares classical and deep 
-learning-based approaches to 3D LiDAR point cloud 
-registration under challenging conditions.
+Registration of 3D point clouds fails when the scans contain noise and outliers or share only part of their surface. This paper compares a classical method, multi-start Robust-GICP, with a learned one, a Deep Closest Point network that assigns a confidence weight to every point (Weighted DCP). On 300 ModelNet40 pairs per scenario, Robust-GICP leads with 20\% outliers (92.7\% against 77.0\% success), while Weighted DCP leads at 50\% overlap (67.0\% against 7.0\%). Refining the network output with ICP lowers its success at 50\% overlap to 11.3\%. Restricting ICP to the points that the network marks as overlapping raises it to 85.3\%. On simulated LiDAR scans outside the training domain, the network alone never succeeds, and Robust-GICP reaches at most 30.0\%. The learned confidence is the main source of robustness to partial overlap, but it does not transfer to a new sensor without retraining.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Point cloud registration, LiDAR, GICP, DCP
+Point cloud registration, partial overlap, generalized ICP, deep closest point, LiDAR.
 \end{IEEEkeywords}

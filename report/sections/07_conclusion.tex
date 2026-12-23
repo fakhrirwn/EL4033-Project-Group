@@ -1,0 +1,6 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+Neither approach dominates. Robust-GICP is the better choice when the scans overlap almost fully and contain gross outliers, and when no training data from the target sensor exists. Weighted DCP is the better choice under partial overlap within its training domain, where it succeeds on 67.0\% of pairs at 50\% overlap and Robust-GICP on 7.0\%. The two approaches also complement each other. Using the learned confidence to select the points for ICP raises the success rate at 50\% overlap to 85.3\%.
+
+The learned confidence did not transfer to simulated LiDAR scans, where the network alone never met the success criterion. Future work should retrain the network on LiDAR data, calibrate its confidence, and repeat the masked refinement on real scans such as KITTI~\cite{geiger2012kitti}.
