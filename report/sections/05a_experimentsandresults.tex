@@ -1,0 +1,58 @@
+\section{Experiments and Results: Cross-Domain Simulated LiDAR}
+\label{sec:experiments}
+
+Whereas the preceding ModelNet40 evaluation (Experiment~1, Section~IV) benchmarks in-domain registration across 300 object-level pairs per scenario using Point-to-Point ICP as the classical baseline, this section presents \textbf{Experiment~2: Cross-Domain Evaluation on Simulated LiDAR}. It directly evaluates the project's target outdoor LiDAR scenario under range noise, clutter outliers, and scan cropping across $N_{\text{pairs}} = 30$ independent test pairs per configuration.
+
+\subsection{Experimental Setup and Protocol}
+All methods are evaluated on the shared deterministic LiDAR registration arena using identical test pairs and random seeds to guarantee a controlled comparison. For each configuration, we report mean $\pm$ standard deviation alongside median and interquartile range (IQR) to capture skewed error distributions produced by failed registrations.
+
+Four registrators are benchmarked under standardized naming: (i)~\textbf{Identity} (a no-registration lower bound, distinct from the Point-to-Point ICP baseline used in Experiment~1), (ii)~\textbf{Robust-GICP} (classical multi-start reciprocal GICP with Cauchy--Tukey IRLS), (iii)~\textbf{Weighted-DCP} (the ModelNet40-pretrained deep-learning model evaluated zero-shot with $n=512$ subsampling and spherical normalization), and (iv)~\textbf{Weighted-DCP + ICP} (the hybrid coarse-to-fine variant applying Open3D Point-to-Point ICP to the Weighted-DCP prediction). Performance is measured via Relative Rotation Error (RRE, degrees), Relative Translation Error (RTE, metres), Success Rate (SR, percentage of pairs satisfying $\text{RRE} < \text{RRE}_{\max}$ and $\text{RTE} < \text{RTE}_{\max}$), and wall-clock runtime (ms, measured per \texttt{register()} call including preprocessing such as normalization and subsampling, while excluding one-time weight loading) on a CPU-only Windows workstation running Python 3.12.
+
+Six evaluation suites are executed:
+\begin{itemize}
+    \item \textbf{Operating Regimes:} \emph{Clean} ($\sigma=0.005$\,m, $0\%$ outliers, $\text{crop}=0.95$, $\max\text{yaw}=15^\circ$), \emph{Default} ($\sigma=0.02$\,m, $5\%$ outliers, $\text{crop}=0.70$, $\max\text{yaw}=45^\circ$), and \emph{Hard} ($\sigma=0.05$\,m, $20\%$ outliers, $\text{crop}=0.55$, $\max\text{yaw}=60^\circ$).
+    \item \textbf{Basin of Convergence Sweep:} Maximum initial yaw $\in \{10^\circ, 20^\circ, 30^\circ, 45^\circ, 60^\circ\}$.
+    \item \textbf{Range Noise Stress:} Gaussian range noise $\sigma \in \{0, 0.02, 0.05, 0.10\}$\,m.
+    \item \textbf{Outlier Stress:} Clutter outlier ratio $\in \{0\%, 5\%, 15\%, 30\%\}$.
+    \item \textbf{Cropping Stress (Partial Overlap Proxy):} Crop retention level $\in \{1.0, 0.85, 0.70, 0.55\}$. Note that the arena's crop parameter specifies the proportion of retained scan data rather than the exact realized overlap ratio $\eta = |P_{\text{overlap}}| / |P|$ jointly observed by both scans; exact $\eta$ values are not logged by the current harness and are noted as a limitation in Section~\ref{sec:discussion}.
+    \item \textbf{Scalability:} Input point count $N \in \{512, 1024, 2048, 4096\}$.
+\end{itemize}
+
+\subsection{Overall Cross-Domain Comparison}
+Table~\ref{tab:main_benchmark} summarizes the aggregate metrics across the three operating regimes. Under the \emph{Clean} regime, both Robust-GICP and Weighted-DCP + ICP reach $20.0\%$ SR, with Weighted-DCP + ICP achieving the lowest median RRE ($2.44^\circ$ vs.\ $6.54^\circ$ for Robust-GICP and $7.05^\circ$ for Identity). Under the \emph{Default} regime ($\text{crop}=0.70$, $\max\text{yaw}=45^\circ$), Robust-GICP maintains $20.0\%$ SR (median RRE $11.63^\circ$), whereas Weighted-DCP and Weighted-DCP + ICP drop to $0.0\%$ SR. In the extreme \emph{Hard} regime, Robust-GICP degrades sharply to $3.3\%$ SR and $25.41^\circ$ median RRE, while Weighted-DCP ($15.75^\circ$) and Weighted-DCP + ICP ($12.25^\circ$) retain substantially lower median rotation errors than both Identity ($21.13^\circ$) and Robust-GICP, indicating bounded coarse orientation predictions despite failing the strict joint rotation--translation success threshold.
+
+\input{tables/main_benchmark}
+
+\subsection{Basin of Convergence and Stress-Testing}
+Fig.~\ref{fig:yaw_sweep} illustrates sensitivity to initial yaw misalignment. Robust-GICP achieves its peak SR of $30.0\%$ (median RRE $4.87^\circ$) at $\max\text{yaw}=10^\circ$, sustains $20.0\%$--$23.3\%$ SR across $20^\circ$--$45^\circ$ within the coverage of its 11-hypothesis $SO(3)$ multi-start screening ($[-45^\circ, 45^\circ]$), and drops steeply to $6.7\%$ SR at $60^\circ$ once initial poses exceed that restart grid. Pure Weighted-DCP yields $0.0\%$ SR across all yaw levels under zero-shot cross-domain transfer, yet keeps median RRE relatively flat ($8.62^\circ$--$14.69^\circ$) even as Identity error rises from $5.96^\circ$ to $21.13^\circ$.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_yaw_sweep.png}
+    \caption{Cross-domain basin of convergence across increasing maximum initial yaw angles on simulated LiDAR: (a) registration success rate and (b) median RRE with $\pm\text{IQR}/2$ spread.}
+    \label{fig:yaw_sweep}
+\end{figure*}
+
+Fig.~\ref{fig:stress_sweeps} presents robustness profiles under range noise, outliers, and scan cropping:
+\begin{itemize}
+    \item \textbf{Range Noise:} Robust-GICP exhibits strong resilience to isotropic Gaussian range noise, maintaining $16.7\%$--$26.7\%$ SR up to $\sigma = 0.10$\,m via plane-covariance regularization and Cauchy--Tukey weighting.
+    \item \textbf{Outlier Ratio:} Robust-GICP sustains $20.0\%$ SR at $5\%$ outliers through adaptive Statistical Outlier Removal (SOR), but degrades to $10.0\%$ at $15\%$ and $6.7\%$ at $30\%$ outliers as dense clutter corrupts local k-NN covariance estimates.
+    \item \textbf{Cropping Level (Partial Overlap Proxy):} Without cropping ($\text{crop}=1.0$), hybrid Weighted-DCP + ICP achieves the highest overall accuracy in Experiment~2---\textbf{$43.3\%$ SR and $2.19^\circ$ median RRE}---substantially outperforming Robust-GICP ($26.7\%$ SR, $3.96^\circ$). Once cropping is introduced, Weighted-DCP + ICP collapses to $3.3\%$ SR at $\text{crop}=0.85$ and $0.0\%$ at $\text{crop} \le 0.70$, whereas Robust-GICP degrades gradually ($26.7\%$ at $\text{crop}=1.0$ and $0.85$, $20.0\%$ at $0.70$, and $13.3\%$ at $0.55$).
+\end{itemize}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_stress_sweeps.png}
+    \caption{Cross-domain stress-testing success rates on simulated LiDAR under (a) Gaussian range noise $\sigma$, (b) outlier ratio, and (c) crop retention level (partial overlap proxy; not exact measured overlap $\eta$).}
+    \label{fig:stress_sweeps}
+\end{figure*}
+
+\subsection{Computational Scalability}
+Fig.~\ref{fig:scalability} compares wall-clock runtime as input size $N$ scales from $512$ to $4096$ points on a CPU-only workstation. Robust-GICP runtime increases by $4.68\times$, from $204.5$\,ms ($N=512$) to $308.0$\,ms ($N=1024$), $526.3$\,ms ($N=2048$), and $957.4$\,ms ($N=4096$), reflecting $O(N \log N)$ KD-Tree correspondence search and batched covariance computations over the full scan. In contrast, pure Weighted-DCP exhibits nearly flat runtime ($366.9$--$381.0$\,ms across all $N$, including spherical normalization and random subsampling inside \texttt{predict()}) because incoming scans are subsampled to a fixed $n=512$ points prior to DGCNN and Transformer layers. Weighted-DCP + ICP adds modest refinement overhead ($381.5$--$552.7$\,ms). These timing results should not be interpreted as unconditional overall scalability superiority: fixing $n=512$ discards geometric detail at higher point densities, while peak memory footprint and GPU acceleration (where attention and k-NN layers scale differently from CPU KD-Tree queries) are not profiled here.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig_scalability.png}
+    \caption{Mean CPU wall-clock runtime ($\pm$ std, including normalization and subsampling preprocessing) as a function of input point cloud size $N$.}
+    \label{fig:scalability}
+\end{figure}
