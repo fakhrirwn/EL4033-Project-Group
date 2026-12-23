@@ -1,0 +1,33 @@
+
+\section{Methods Deep Learning}
+
+\subsection{Network}
+
+Given a source cloud and a target cloud with 512 points each, the network estimates the rotation $R$ and translation $t$ in $q = Rp + t$. We started from Deep Closest Point (DCP)~\cite{wang2019dcp}, which matches individual points and solves for the transformation with singular value decomposition (SVD). DCP gives every source point a match, even when the point lies outside the region that the two clouds share. Those false matches go into the SVD along with the correct ones, so we added a confidence weight for each source point (Fig.~\ref{fig:architecture}).
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.84\textwidth]{images/model_architecture.png}
+    \caption{Architecture of DCP with confidence weights. Dashed arrows are used only in training.}
+    \label{fig:architecture}
+\end{figure*}
+
+A DGCNN~\cite{wang2019dgcnn} with four EdgeConv layers and $k = 20$ neighbors computes a 256-dimensional feature for every point. Two Transformer blocks then relate the features of the two clouds through self-attention and cross-attention. We compare source and target features by cosine similarity, and a softmax turns the scores into match probabilities $m_{ij}$. The matched point for $p_i$ is the weighted average $\hat{q}_i = \sum_j m_{ij} q_j$. A small multilayer perceptron predicts a weight $w_i \in (0,1)$, trained to be low when $p_i$ has no match in the target. The transformation is the closed-form solution of
+\begin{equation}
+    (R, t) = \operatorname*{arg\,min}_{R \in SO(3),\, t} \sum_{i} w_i \left\lVert R p_i + t - \hat{q}_i \right\rVert_2^2 .
+\end{equation}
+The network has about 1.94 million parameters.
+
+\subsection{Loss Function}
+
+The loss is the sum of three terms with equal weight. The pose loss compares the prediction with the ground truth:
+\begin{equation}
+    \mathcal{L}_{\text{pose}} = \left\lVert R_{\text{pred}}^\top R_{\text{gt}} - I \right\rVert_F^2 + \left\lVert t_{\text{pred}} - t_{\text{gt}} \right\rVert_2^2 .
+\end{equation}
+The correspondence loss is the cross-entropy between $m_{ij}$ and a target computed from point distances under the true alignment. It counts only source points that have a target point within 0.1 after alignment. The confidence loss is a binary cross-entropy that trains $w_i$ to separate these points from the rest.
+
+\subsection{Data and Training}
+
+ModelNet40~\cite{wu2015shapenets} contains CAD objects from 40 categories. We used 9,640 objects for training and 200 for validation, and drew 300 of the 2,468 test objects for evaluation. Each object was scaled to unit radius. To build a pair, we cropped the object from two opposite sides, sampled 512 points from each part, and added noise and outliers. The target then received a random rotation of up to $\pm45^\circ$ and a random translation of up to $\pm0.5$ per axis, which served as the ground truth.
+
+We trained for 75 minutes on a T4 GPU with AdamW, a learning rate of $10^{-3}$ with cosine decay, and batches of 32 pairs, and kept the weights with the lowest validation loss. The validation loss fell from about 5.5 to 2.6 and stayed close to the training loss, so we saw no sign of overfitting.
