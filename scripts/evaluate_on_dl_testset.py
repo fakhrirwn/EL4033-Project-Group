@@ -125,20 +125,25 @@ def merge_and_plot(classical_rows: list[dict]) -> None:
         w.writerows(merged)
     print(f"[OK] Saved merged CSV to {out_csv}")
 
-    # Plot head-to-head comparison across all 9 scenarios
+    # Plot head-to-head comparison across all 9 scenarios (labels harmonized with 04b Table I)
     methods_plot = [
-        ("ICP", "ICP (Open3D Baseline)", "#4c78a8"),
-        ("Robust-GICP (Klasik)", "Robust-GICP (Klasik A2)", "#2ca02c"),
-        ("DCP tanpa bobot", "DCP tanpa bobot (A3)", "#f58518"),
-        ("DCP + bobot", "WeightedDCP (A3)", "#e45756"),
-        ("DCP + bobot + ICP", "WeightedDCP + ICP (A3)", "#72b7b2"),
+        ("ICP", "ICP", "#4c78a8"),
+        ("Robust-GICP (Klasik)", "Robust-GICP", "#2ca02c"),
+        ("DCP tanpa bobot", "DCP-U", "#f58518"),
+        ("DCP + bobot", "DCP-W", "#e45756"),
+        ("DCP + bobot + ICP", "DCP-W + ICP", "#72b7b2"),
+    ]
+    sc_labels = [
+        "Clean", "Noise 0.01", "Noise 0.03",
+        "Outliers 5%", "Outliers 20%",
+        "Overlap 75%", "Overlap 50%", "Overlap 25%", "Combined",
     ]
 
     lookup = {(r["skenario"], r["metode"]): r for r in merged}
     x = np.arange(len(SCENARIOS))
     w_bar = 0.16
 
-    fig, axes = plt.subplots(2, 1, figsize=(7.2, 4.8), sharex=True)
+    fig, axes = plt.subplots(2, 1, figsize=(7.2, 4.6), sharex=True)
 
     # Top panel: Median Rotation Error (deg)
     ax = axes[0]
@@ -146,7 +151,7 @@ def merge_and_plot(classical_rows: list[dict]) -> None:
         vals = [float(lookup[(sc, m_key)]["rot_median_deg"]) for sc in SCENARIOS]
         ax.bar(x + (k - 2) * w_bar, vals, width=w_bar, color=col, label=m_lbl)
     ax.set_ylabel("Median Rotation Error [deg]")
-    ax.set_title("Classical (Robust-GICP) vs. Deep Learning (WeightedDCP) on Identical 9 Test Scenarios (n=300/scenario)")
+    ax.set_title("Classical (Robust-GICP) vs. Deep Learning (DCP-W) across 9 Scenarios (n=300/scenario)")
 
     # Bottom panel: Success Rate (%)
     ax = axes[1]
@@ -156,7 +161,7 @@ def merge_and_plot(classical_rows: list[dict]) -> None:
     ax.set_ylabel("Registration Success Rate [%]")
     ax.set_ylim(0, 105)
     ax.set_xticks(x)
-    ax.set_xticklabels(SCENARIOS, rotation=22, ha="right")
+    ax.set_xticklabels(sc_labels, rotation=20, ha="right")
 
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.04), frameon=True)

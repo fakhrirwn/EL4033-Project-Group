@@ -1,47 +1,42 @@
-\subsection{Classical Approach: Multi-Start Reciprocal Robust-GICP}
+\section{Methods Classical}
 \label{sec:methods_classical}
 
-Standard Point-to-Point ICP suffers from three well-known failure modes under practical 3D perception corruptions: (i) an $L_2$ objective that breaks down under gross outliers, (ii) non-convex local minima under large 3D rotations (up to $\pm 45^\circ$ per axis), and (iii) centroid pull from non-overlapping cropped boundaries. To obtain the strongest classical geometric solver without training data or ground-truth priors, we design and implement a \textbf{Scale-Adaptive Multi-Start Reciprocal Robust Generalized-ICP} (\texttt{robust\_gicp}) directly on the Lie group $SE(3)$.
+Given a source cloud $\mathcal{P}=\{p_i\}_{i=1}^N$ and a target cloud $\mathcal{Q}=\{q_j\}_{j=1}^M$, the classical approach estimates the rigid transformation $T=(R,t)\in SE(3)$ in $q = Rp + t$ directly from 3D geometry without training data. Standard point-to-point Iterative Closest Point (ICP)~\cite{besl1992icp} uses an unweighted $L_2$ objective that degrades under gross outliers, gets trapped in local minima under large 3D rotations, and shifts toward the centroid under partial overlap. To address these three failure modes, we implement a scale-adaptive multi-start reciprocal Robust Generalized-ICP (\texttt{Robust-GICP}), summarized in Fig.~\ref{fig:classical_pipeline}.
 
-\subsubsection{Scale-Adaptive Statistical Outlier Removal}
-Given source $\mathcal{P}=\{p_i\}_{i=1}^N$ and target $\mathcal{Q}=\{q_j\}_{j=1}^M$, we first estimate each cloud's intrinsic point spacing $d_0$ from the median $k$-NN mean distance ($k=8$ via KD-Tree): $\bar{d}_i = \frac{1}{k}\sum_{m=1}^k \lVert p_i - p_{i,m}\rVert_2$. Any point satisfying $\bar{d}_i > \mathrm{med}(\bar{d}) + 2.2\cdot 1.4826\,\mathrm{MAD}(\bar{d})$ is filtered as an isolated outlier prior to surface estimation. Computing $d_0$ and the target median radius $s_r$ intrinsically renders every downstream distance gate scale-invariant across normalized object clouds ($s_r \approx 0.6$) and metric LiDAR scans ($s_r \approx 15$\,m).
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_classical_pipeline.png}
+    \caption{Pipeline of the scale-adaptive multi-start reciprocal \texttt{Robust-GICP} method.}
+    \label{fig:classical_pipeline}
+\end{figure*}
 
-\subsubsection{Multi-Start Coarse Screening on $SO(3)$}
-To widen the local basin of convergence across 3D rotations $[-45^\circ, 45^\circ]^3$, Stage~1 evaluates $11$ deterministic rotation hypotheses $R_0 \in SO(3)$ (identity, six $\pm 42^\circ$ cardinal-axis rotations, and four $\pm 35^\circ$ balanced diagonal axes). For each $R_0$, we test centroid-aligned initialization $t_0 = \bar{q} - R_0 \bar{p}$ (optimal under full overlap and large translations) and, for the $7$ principal axes, unshifted initialization $t_0 = 0$ (preventing opposite-side crop bias under partial overlap). Each hypothesis runs $6$ fast trimmed Cauchy-weighted Kabsch SVD steps on a $160$-point subsampled cloud ($\sim 1$\,ms/hypothesis) and is ranked by its truncated reciprocal inlier consensus:
+\subsection{Outlier Filtering and Coarse Screening}
+
+Before matching, we estimate each cloud's intrinsic point spacing $d_0$ from the median $k$-NN mean distance ($k=8$ via KD-Tree), $\bar{d}_i = \frac{1}{k}\sum_{m=1}^k \lVert p_i - p_{i,m}\rVert_2$. Points with $\bar{d}_i > \mathrm{med}(\bar{d}) + 2.2\cdot 1.4826\,\mathrm{MAD}(\bar{d})$ are removed as isolated outliers, leaving filtered clouds $\mathcal{P}_c$ and $\mathcal{Q}_c$. Using $d_0$ and the target median radius $s_r$ sets every distance threshold automatically, so the same code runs on unit-radius object clouds ($s_r \approx 0.6$) and meter-scale LiDAR scans ($s_r \approx 15$\,m).
+
+To handle 3D rotations up to $\pm 45^\circ$ per axis, Stage~1 tests 11 deterministic rotation seeds $R_0 \in SO(3)$: the identity, six $\pm 42^\circ$ cardinal-axis rotations, and four $\pm 35^\circ$ diagonal-axis rotations. Each seed is initialized with centroid alignment $t_0 = \bar{q} - R_0 \bar{p}$, and the seven principal seeds are also tested with $t_0 = 0$ to avoid opposite-side crop bias under partial overlap. Each candidate runs six trimmed Cauchy-weighted Kabsch SVD steps on a subsampled cloud of about 160 points, and is ranked by its truncated reciprocal consensus:
 \begin{equation}
-S(T) = \sum_{i \in \mathcal{R}(T)} \max\!\left(0,\; 1 - \frac{\lVert T p_i - q_{c(i)}\rVert_2^2}{\tau^2}\right),
+S(T) = \sum_{i \in \mathcal{R}(T)} \max\!\left(0,\; 1 - \frac{\lVert T p_i - q_{c(i)}\rVert_2^2}{\tau^2}\right) ,
 \label{eq:consensus}
 \end{equation}
-where $\mathcal{R}(T)$ retains mutual nearest neighbors ($c_{\mathcal{P}}(c_{\mathcal{Q}}(i)) = i$) within $\tau = \max(1.6\,d_0,\,0.06\,s_r)$. Only the top $2$ coarse poses advance to fine manifold refinement.
+where $\mathcal{R}(T)$ keeps mutual nearest neighbors ($c_{\mathcal{P}}(c_{\mathcal{Q}}(i)) = i$) within $\tau = \max(1.6\,d_0,\,0.06\,s_r)$. The top two candidates advance to Stage~2.
 
-\subsubsection{Plane-to-Plane Reciprocal GICP on $\mathfrak{se}(3)$}
-Following Segal et al., local $16$-NN PCA yields eigenvectors $U_i$ (ascending eigenvalues) and plane-regularized covariances $C_i = U_i\operatorname{diag}(\epsilon, 1, 1)U_i^\top$ ($\epsilon = 10^{-3}$ along the surface normal). For correspondence $(p_i, q_{c(i)})$ under pose $T=(R,t)$, the residual $e_i = Rp_i + t - q_{c(i)}$ has combined covariance $S_i = C_{c(i)}^{\mathcal{Q}} + R C_i^{\mathcal{P}} R^\top$ and information matrix $M_i = S_i^{-1}$, yielding the robust Mahalanobis objective:
+\subsection{Plane-to-Plane GICP on $\mathfrak{se}(3)$}
+
+Following Generalized-ICP~\cite{segal2009gicp}, local 16-NN PCA yields eigenvectors $U_i$ (ordered by ascending eigenvalue) and plane-regularized covariances $C_i = U_i\operatorname{diag}(\epsilon, 1, 1)U_i^\top$ with $\epsilon = 10^{-3}$ along the surface normal. For correspondence $(p_i, q_{c(i)})$ under pose $T=(R,t)$, the residual $e_i = Rp_i + t - q_{c(i)}$ has combined covariance $S_i = C_{c(i)}^{\mathcal{Q}} + R C_i^{\mathcal{P}} R^\top$ and information matrix $M_i = S_i^{-1}$. Stage~2 minimizes the robust Mahalanobis cost
 \begin{equation}
-E(T) = \sum_{i \in \mathcal{M}_k} \rho_k\!\left(e_i^\top M_i e_i\right),
+E(T) = \sum_{i \in \mathcal{M}_k} \rho_k\!\left(e_i^\top M_i e_i\right) ,
 \label{eq:rgicp_obj}
 \end{equation}
-where $\mathcal{M}_k$ applies coarse-to-fine exponential distance gating ($1.2\,s_r \to \max(1.35\,d_0, 0.055\,s_r)$) intersected with reciprocal nearest-neighbor filtering for $k \ge 6$. Linearizing via a left Lie-algebra perturbation $T \leftarrow \exp(\hat{\xi}) T$ ($\xi = [\omega^\top, v^\top]^\top \in \mathbb{R}^6$, $p'_i = Rp_i+t$) gives $e_i(\xi) \approx e_i + J_i\xi$ with analytic Jacobian $J_i = [-[p'_i]_\times,\; I_3]$. Each Levenberg--Marquardt step solves
+where $\mathcal{M}_k$ anneals the distance gate exponentially from $1.2\,s_r$ down to $\max(1.35\,d_0, 0.055\,s_r)$ and intersects it with mutual nearest neighbors for $k \ge 6$.
+
+Applying a left Lie-algebra perturbation $T \leftarrow \exp(\hat{\xi})T$ with twist $\xi = [\omega^\top, v^\top]^\top \in \mathbb{R}^6$ and $p'_i = Rp_i + t$ linearizes the residual as $e_i(\xi) \approx e_i + J_i\xi$, where $J_i = [-[p'_i]_\times,\; I_3]$. Each Levenberg--Marquardt iteration solves
 \begin{equation}
-\left(\sum_{i \in \mathcal{M}_k} w_i J_i^\top M_i J_i + \lambda I_6\right)\Delta\xi = -\sum_{i \in \mathcal{M}_k} w_i J_i^\top M_i e_i,
+\left(\sum_{i \in \mathcal{M}_k} w_i J_i^\top M_i J_i + \lambda I_6\right)\Delta\xi = -\sum_{i \in \mathcal{M}_k} w_i J_i^\top M_i e_i ,
 \label{eq:rgicp_lm}
 \end{equation}
-with $\lambda = 10^{-3}$ and exact manifold update $T \leftarrow \exp(\widehat{\Delta\xi}) T$. The IRLS weight $w_i$ transitions from a wide-capture Cauchy kernel $w_i = (1 + r_i^2/c^2)^{-1}$ in iterations $1\text{--}14$ to a hard-rejecting Tukey biweight $w_i = \max(0, 1 - r_i^2/c^2)^2$ in iterations $15\text{--}28$ ($r_i^2 = e_i^\top M_i e_i$). The candidate maximizing~(\ref{eq:consensus}) is returned as $\hat{T}$ (parameters in Table~\ref{tab:classical_params}).
+with $\lambda = 10^{-3}$ and updates $T \leftarrow \exp(\widehat{\Delta\xi})T$. With $r_i^2 = e_i^\top M_i e_i$, the weight $w_i$ uses a Cauchy kernel $w_i = (1 + r_i^2/c^2)^{-1}$ for iterations $1\text{--}14$ and a Tukey biweight $w_i = \max(0, 1 - r_i^2/c^2)^2$ for iterations $15\text{--}28$ to zero out residual outliers. Between the two refined poses, the one maximizing~(\ref{eq:consensus}) is returned as $\hat{T}$.
 
-\begin{table}[t]
-\centering
-\caption{Design Parameters of Multi-Start Reciprocal Robust-GICP.}
-\label{tab:classical_params}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lll@{}}
-\toprule
-\textbf{Stage} & \textbf{Parameters} & \textbf{Design Purpose} \\
-\midrule
-Adaptive SOR & $k=8$, $z=2.2\,\mathrm{MAD}$ & Remove isolated outliers \\
-Coarse Screening & $11$ $SO(3)$ starts, $N_{\text{sub}}\approx 160$ & Escape local minima \\
-                 & $6$ Kabsch iters, trim $62\text{--}72\%$ & Fast basin selection \\
-Fine $\mathfrak{se}(3)$ GICP & $k_{\text{cov}}=16$, $\epsilon=10^{-3}$, $\lambda=10^{-3}$ & Plane-to-plane LM \\
-                 & Top-$2$ refine, $K_{\max}=28$, Recip.\ NN & Overlap \& outlier polish \\
-                 & Cauchy ($k\le 14$) $\to$ Tukey ($k>14$) & Hard residual rejection \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Design Parameters}
+
+All distance thresholds are derived from $(d_0, s_r)$ and kept fixed across every test scenario: $k=8$ and $2.2\,\mathrm{MAD}$ for outlier filtering; $11$ $SO(3)$ seeds, $N_{\text{sub}}\approx 160$, $6$ trimmed (62--72\%) Cauchy-Kabsch steps, and top-2 selection for Stage~1; and $k_{\text{cov}}=16$, $\epsilon=10^{-3}$, $\lambda=10^{-3}$, $28$ iterations (Cauchy for $k\le 14$, Tukey for $k>14$), and reciprocal nearest-neighbor gating for Stage~2. The returned pose is projected onto $SE(3)$ via polar SVD.
